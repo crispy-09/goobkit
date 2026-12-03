@@ -1,6 +1,6 @@
 # GoobKit
 
-The shared design system for the Goob apps: one set of colours, type and components, and an app template, so every desktop app looks and behaves the same on macOS, Windows and Linux. (The name is a proposal.)
+The shared design system for the Goob apps: one set of colours, type and components, and an app template, so every desktop app looks and behaves the same on macOS, Windows and Linux.
 
 **Status: not started.** This is the plan.
 
@@ -35,13 +35,13 @@ The Mac apps' SwiftUI settings (GoobLink's `mac/Sources/GoobLink/SettingsView.sw
 1. Pull the tokens out of the GoobMessages desktop stylesheet into `tokens.css`, light and dark, and write the Android sheet from the same values.
 2. Build the component set as a Svelte package with a gallery page showing every component in both themes.
 3. The app template: an empty window with sidebar, a settings pane and a tray icon, building and running on macOS, Windows and Linux.
+   It includes a **menu bar panel on the Mac drawn with the web UI**: GoobLink's main surface is one, and the user wants it on the shared UI if it can be done well. This is the thing to prove early; if a web view in a popover can't be made to feel right (opening instantly, closing on click-away, keyboard focus), the fallback is a thin native shell that holds the web view.
 4. Check the gallery and the template on all three systems (the user has a Mac; Windows and Linux need a machine or VM).
 
 ## Open questions
 
 - **Packaging:** an npm package the apps depend on, a git submodule, or files copied from the template? A package is cleanest once there are several apps.
-- **Wails v2 or v3?** GoobMessages desktop is on v2. v3 brings multiple windows and better tray support, which GoobLink's menu bar panel may need; check its state before choosing.
-- **Menu bar panel on the Mac:** can the web UI live in a menu bar popover (GoobLink's main surface today), or does that stay native?
+- **Wails v2 or v3?** GoobMessages desktop is on v2. v3 brings multiple windows and better tray support, which the menu bar panel probably needs; check its state before choosing.
 - **Icons:** which icon set replaces SF Symbols off the Mac?
 - **Accent colour:** GoobMessages is blue, GoobLink teal. One accent for all, or one per app within a shared palette?
 - **Accessibility and keyboard:** minimums to hold every component to.
