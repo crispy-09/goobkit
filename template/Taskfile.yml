@@ -2,6 +2,8 @@ version: '3'
 
 vars:
   APP_NAME: "goobkit-template"
+  # Written into the Linux packages. Set here, because Wails' own default reads the name and address from git.
+  MAINTAINER: "Goob <132318773+crispy-09@users.noreply.github.com>"
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
@@ -31,6 +33,16 @@ tasks:
     summary: Runs the application
     cmds:
       - task: "{{.GOOS}}:run"
+
+  update:build-assets:
+    summary: Regenerates the build assets from build/config.yml, then puts back what Wails' generator gets wrong for a Goob app
+    cmds:
+      - task: common:update:build-assets
+      # The generator writes a maintainer taken from git, Wails' homepage, and iOS / Android projects.
+      - |
+        sed -i.bak -e 's|^maintainer:.*|maintainer: "{{.MAINTAINER}}"|' -e '/^homepage:/d' build/linux/nfpm/nfpm.yaml
+        rm -f build/linux/nfpm/nfpm.yaml.bak
+        rm -rf build/ios build/android
 
   dev:
     summary: Runs the application in development mode

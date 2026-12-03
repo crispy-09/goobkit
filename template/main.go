@@ -15,9 +15,9 @@ import (
 
 // Names a new app changes when it copies the template.
 const (
-	appName     = "GoobKit Template"
-	appID       = "dev.goob.template" // also the single-instance key and the settings folder name
-	appSettings = "GoobKitTemplate"
+	appName     = "GoobKit Template"  // window title, tray tooltip and menu
+	appID       = "dev.goob.template" // reverse-DNS; the single-instance key. Match productIdentifier in build/config.yml
+	appSettings = "GoobKitTemplate"   // the settings folder's name in the user's config folder
 )
 
 //go:embed all:frontend/dist

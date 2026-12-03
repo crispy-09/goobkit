@@ -9,7 +9,6 @@ platform: "linux"
 version: "0.0.1"
 section: "default"
 priority: "extra"
-# Set explicitly: the default read the name and address from git, which would put them in every package.
 maintainer: "Goob <132318773+crispy-09@users.noreply.github.com>"
 description: "GoobKit app template"
 vendor: "Goob"

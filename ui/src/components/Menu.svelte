@@ -150,6 +150,6 @@
   .check { width: 14px; display: grid; place-items: center; flex: none; }
   .label { flex: 1; }
   .shortcut { color: var(--text-2); font-size: var(--text-md); margin-left: var(--space-6); }
-  .item.active .shortcut { color: inherit; opacity: 0.85; }
+  .item.active .shortcut { color: inherit; }
   .sep { height: 1px; background: var(--separator); margin: 4px var(--space-2); }
 </style>

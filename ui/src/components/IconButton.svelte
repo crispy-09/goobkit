@@ -53,7 +53,8 @@
   .round:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 100%, var(--text) 8%); }
   .round.on { background: color-mix(in srgb, var(--accent) 18%, var(--fill)); color: var(--accent-text); }
   .round-accent { background: var(--accent); color: var(--on-accent); }
-  .round-accent:hover:not(:disabled) { filter: brightness(1.08); }
+  .round-accent:hover:not(:disabled) { background: var(--accent-hover); }
+  .round-accent:active:not(:disabled) { background: var(--accent-active); }
   .round:active:not(:disabled), .round-accent:active:not(:disabled) { transform: scale(0.94); }
 
   .gk-icon-button:disabled { opacity: 0.4; }

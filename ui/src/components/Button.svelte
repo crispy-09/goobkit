@@ -30,8 +30,8 @@
   .sm { height: var(--control-height-sm); padding: 0 var(--space-4); font-size: var(--text-md); border-radius: var(--radius-md); }
 
   .primary { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-semibold); }
-  .primary:hover:not(:disabled) { filter: brightness(1.08); }
-  .primary:active:not(:disabled) { filter: brightness(0.94); }
+  .primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .primary:active:not(:disabled) { background: var(--accent-active); }
 
   .secondary { background: var(--field); border-color: var(--field-border); color: var(--text); }
   .secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--field) 100%, var(--text) 5%); }
@@ -42,8 +42,8 @@
   .plain:active:not(:disabled) { background: var(--pressed); }
 
   .danger { background: var(--danger); color: var(--on-danger); font-weight: var(--weight-semibold); }
-  .danger:hover:not(:disabled) { filter: brightness(1.08); }
-  .danger:active:not(:disabled) { filter: brightness(0.94); }
+  .danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .danger:active:not(:disabled) { background: var(--danger-active); }
 
   .gk-button:disabled { opacity: 0.45; }
 </style>

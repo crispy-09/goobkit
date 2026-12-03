@@ -78,6 +78,39 @@ const ratio = (a, b) => {
 }
 const hues = ['blue', 'teal', 'green', 'indigo', 'purple', 'pink', 'orange', 'red']
 
+// Overlays and mixes as the browser draws them: rgba() over a colour, and color-mix(in srgb, x p%, #000).
+const hex = (c) => '#' + c.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('')
+const over = (rgba, ground) => {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g).map(Number)
+  return hex(rgb(ground).map((x, i) => x * 255 * (1 - a) + [r, g, b][i] * a))
+}
+const mixPercent = (name) => Number(css.match(new RegExp(`--${name}: color-mix\\(in srgb, var\\(--[a-z]+\\) (\\d+)%, #000\\)`))[1])
+const darken = (h, p) => hex(rgb(h).map((x) => x * 255 * p / 100))
+
+for (const [theme, v] of [['light', light], ['dark', dark]]) {
+  const grounds = ['bg', 'surface', 'raised']
+  const check = (fg, bgs, min) => {
+    for (const b of bgs) assert.ok(ratio(v[fg] ?? fg, v[b] ?? b) >= min, `${theme}: ${fg} on ${b} is ${ratio(v[fg] ?? fg, v[b] ?? b).toFixed(2)}, needs ${min}`)
+  }
+  test(`${theme}: contrast in hover, press and highlight states`, () => {
+    const hovered = grounds.map((g) => over(v.hover, v[g]))
+    for (const h of hues) {
+      // Hovered and pressed buttons (primary, danger, round-accent): white stays at least 4.5:1.
+      for (const state of ['hover', 'active']) {
+        const fill = darken(v[`palette-${h}`], mixPercent(`accent-${state}`))
+        check('#ffffff', [fill], 4.5)
+      }
+      // Accent-coloured text on a hover background (toast action, plain button).
+      check(`palette-${h}-text`, hovered, 4.5)
+      // A switch that is on, a slider's fill: the accent shape against every background, 3:1.
+      check(`palette-${h}`, grounds, 3)
+    }
+    // Placeholders and the search field's icons sit on --hover over the background (the search field).
+    check('placeholder', hovered, 4.5)
+    check('text-2', hovered, 4.5)
+  })
+}
+
 for (const [theme, v] of [['light', light], ['dark', dark]]) {
   const grounds = ['bg', 'surface', 'raised']
   const check = (fg, bgs, min) => {

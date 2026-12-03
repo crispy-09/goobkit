@@ -17,7 +17,7 @@ func TestSetKeepsFileInStepWithMemory(t *testing.T) {
 			wg.Add(1)
 			go func(i int) {
 				defer wg.Done()
-				if err := s.Set("n", float64(i)); err != nil {
+				if err := s.Set("n", float64(i), "test"); err != nil {
 					t.Error(err)
 				}
 			}(i)

@@ -12,11 +12,14 @@ export const defaults = {
 
 export const settings = $state({ ...defaults })
 
+// Names this window in the changes it sends, so it can ignore their echo.
+const me = crypto.randomUUID()
+
 export async function loadSettings() {
   Object.assign(settings, defaults, await Settings.All())
   Events.On('settings:changed', (e) => {
-    const { key, value } = e.data ?? {}
-    if (key in defaults) settings[key] = value
+    const { key, value, from } = e.data ?? {}
+    if (from !== me && key in defaults) settings[key] = value
   })
 }
 
@@ -25,7 +28,7 @@ export async function loadSettings() {
 let queue = Promise.resolve()
 export function setSetting(key, value) {
   settings[key] = value
-  const done = queue.then(() => Settings.Set(key, value))
+  const done = queue.then(() => Settings.Set(key, value, me))
   queue = done.catch(() => {})
   return done
 }

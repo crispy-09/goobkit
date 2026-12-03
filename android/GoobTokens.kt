@@ -67,34 +67,34 @@ object GoobPalette {
     val RedLight = Color(0xFFE3231C)
     val GrayLight = Color(0xFF8A8A8F)
     // the same hues as text on the window's backgrounds (at least 4.5:1)
-    val BlueTextLight = Color(0xFF0068E1)
-    val TealTextLight = Color(0xFF0C7887)
-    val GreenTextLight = Color(0xFF177D45)
+    val BlueTextLight = Color(0xFF0062D5)
+    val TealTextLight = Color(0xFF0B7280)
+    val GreenTextLight = Color(0xFF167641)
     val IndigoTextLight = Color(0xFF5856D6)
-    val PurpleTextLight = Color(0xFF9B3FD0)
-    val PinkTextLight = Color(0xFFCE2557)
-    val OrangeTextLight = Color(0xFFAD5300)
-    val RedTextLight = Color(0xFFD5211A)
+    val PurpleTextLight = Color(0xFF9636CE)
+    val PinkTextLight = Color(0xFFC42353)
+    val OrangeTextLight = Color(0xFFA54F00)
+    val RedTextLight = Color(0xFFCA1F19)
 
     // tokens: palette-dark
     val BlueDark = Color(0xFF006FF0)
-    val TealDark = Color(0xFF128088)
+    val TealDark = Color(0xFF12828A)
     val GreenDark = Color(0xFF24854E)
-    val IndigoDark = Color(0xFF6360EF)
-    val PurpleDark = Color(0xFFA641E4)
+    val IndigoDark = Color(0xFF6663EF)
+    val PurpleDark = Color(0xFFA743E4)
     val PinkDark = Color(0xFFDD2664)
     val OrangeDark = Color(0xFFB95A07)
     val RedDark = Color(0xFFEA0D00)
     val GrayDark = Color(0xFF6E6E73)
     // the same hues as text on the window's backgrounds (at least 4.5:1)
-    val BlueTextDark = Color(0xFF3A96FF)
-    val TealTextDark = Color(0xFF17A4AF)
-    val GreenTextDark = Color(0xFF2DA963)
-    val IndigoTextDark = Color(0xFF8C8AF3)
-    val PurpleTextDark = Color(0xFFBF77EC)
-    val PinkTextDark = Color(0xFFE86B95)
-    val OrangeTextDark = Color(0xFFEA7209)
-    val RedTextDark = Color(0xFFFF5D54)
+    val BlueTextDark = Color(0xFF58A6FF)
+    val TealTextDark = Color(0xFF19B4C0)
+    val GreenTextDark = Color(0xFF32BA6D)
+    val IndigoTextDark = Color(0xFF9B9AF5)
+    val PurpleTextDark = Color(0xFFC88AEF)
+    val PinkTextDark = Color(0xFFEC82A5)
+    val OrangeTextDark = Color(0xFFF68521)
+    val RedTextDark = Color(0xFFFF7B74)
 
     /** The accent as a fill (buttons, selected rows, switches): white on it is at least 4.5:1. */
     fun accent(a: GoobAccent, dark: Boolean): Color = when (a) {
@@ -165,7 +165,7 @@ fun goobDarkColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     text = Color(0xFFF5F5F7),
     text2 = Color(0xFFAAAAAF),
     text3 = Color(0xFF6E6E73),
-    placeholder = Color(0xFF9B9BA0),
+    placeholder = Color(0xFFA3A3A7),
     switchOff = Color(0xFF76767A),
     field = Color(0xFF2C2C2E),
     fieldBorder = Color(0xFF48484A),

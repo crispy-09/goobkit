@@ -58,22 +58,23 @@ Values changed or dropped (all other colours keep GoobMessages' values):
 
 | GoobMessages | GoobKit | Why |
 | --- | --- | --- |
-| `--blue` `#0a7cff` (both themes) | `--accent` `#006ff0` (fills); `--accent-text` `#0068e1` light, `#3a96ff` dark (text) | White on `#0a7cff` is 3.9:1, under 4.5:1 for 13–14 px text. |
+| `--blue` `#0a7cff` (both themes) | `--accent` `#006ff0` (fills); `--accent-text` `#0062d5` light, `#58a6ff` dark (text) | White on `#0a7cff` is 3.9:1, under 4.5:1 for 13–14 px text. |
 | `--blue-top` `#3398ff` (sent-bubble gradient) | dropped | Used only by GoobMessages' bubbles; white on it is 3.0:1. GoobMessages can keep a gradient locally if its top still reaches 4.5:1. |
-| `--danger` `#ff3b30` (both themes) | `--danger` `#e3231c` light, `#ea0d00` dark (fills); `--danger-text` `#d5211a` light, `#ff5d54` dark | White on `#ff3b30` is 3.5:1; red text needs its own value per theme. |
+| `--danger` `#ff3b30` (both themes) | `--danger` `#e3231c` light, `#ea0d00` dark (fills); `--danger-text` `#ca1f19` light, `#ff7b74` dark | White on `#ff3b30` is 3.5:1; red text needs its own value per theme. |
 | `--text-2` `#6e6e73` light, `#a1a1a6` dark | `#646469` light, `#aaaaaf` dark | The old values are 4.2:1 and 4.4:1 on `--fill` (segmented controls, chips). |
-| `--text-3` as placeholder colour | `--placeholder` `#67676c` light, `#9b9ba0` dark | `--text-3` is 2.6:1 (light) and 2.8:1 (dark). It is kept for resting icons and disabled text only. |
+| `--text-3` as placeholder colour | `--placeholder` `#67676c` light, `#a3a3a7` dark | `--text-3` is 2.6:1 (light) and 2.8:1 (dark). It is kept for resting icons and disabled text only. |
 | Font sizes 10, 11.5, 12.5, 18, 19, 20, 40, 84 px | 11, 12, 13 for text; none for the rest | GoobMessages uses 15 sizes; GoobKit has seven (11, 12, 13, 14, 15, 17, 21 px). 18–20 px are emoji glyphs in its reaction picker and 40 / 84 px big emoji: those stay local to GoobMessages, not tokens. 10 px (reaction counts) becomes 11. |
 | Radii 2, 3, 7, 12, 15, 16, 32 px | 7 → 8 (`--radius-md`), 12 → 10 (`--radius-lg`, popovers); the rest local | 2 and 3 px (a quote bar, a favicon), 15 px (reaction chip), 16 px (media in bubbles) and 32 px (login artwork) belong to GoobMessages' own message components. |
 
 Added: `--raised` (menus, dialogs, groups), `--pressed`, `--error-bg` / `--on-error`, `--success`, `--accent-text`, `--danger-text`, `--placeholder`, `--switch-off`, the palette with a text variant per hue, and the scales.
 
-**Contrast** (WCAG 2), checked by `npm test` for both themes:
+**Contrast** (WCAG 2), checked by `npm test` for both themes and every accent, at rest and in the hover, press and highlight states:
 
-- White on every accent fill (buttons, selected rows, badges, menu highlight) and on the danger fill: at least **4.5:1**.
-- Accent-coloured text (`--accent-text`: plain buttons, toast actions) and `--danger-text` (error lines, destructive menu items): at least 4.5:1 on the window, surface and raised backgrounds.
-- `--text` and `--text-2` on every background and fill, and `--placeholder` on fields: at least 4.5:1.
-- A switch's off track (`--switch-off`): at least **3:1** against every background.
+- White on every accent fill and the danger fill (buttons, selected rows, badges, the menu highlight with its shortcut text): at least **4.5:1**, also while hovered or pressed. Hover and press make these fills darker (`--accent-hover`, `--accent-active`, `--danger-hover`, `--danger-active`), never lighter.
+- Accent-coloured text (`--accent-text`: plain buttons, toast actions) and `--danger-text` (error lines, destructive menu items): at least 4.5:1 on the window, surface and raised backgrounds, and on those under `--hover`.
+- `--text` and `--text-2` on every background and fill, and `--placeholder` on fields and on the search field: at least 4.5:1. The search field's icon and clear button use `--text-2`.
+- A switch's track, on (the accent) or off (`--switch-off`), and a slider's fill: at least **3:1** against every background.
+- Not held for the pressed overlay on accent text (a press lasts a moment); not checked for disabled controls, which WCAG exempts.
 - `--text-3` is only for resting icons and disabled text, never for text that must be read.
 
 **Android:** `android/GoobTokens.kt` holds the same colours, spacing, radii, type scale and durations as Compose values, plus a `GoobTheme(accent) { … }` that also fills a Material 3 colour scheme. `npm test` checks that every colour in it matches `tokens.css`. **The Kotlin file hasn't been compiled**: there is no Android toolchain on this Mac.

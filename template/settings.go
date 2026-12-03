@@ -62,10 +62,12 @@ func (s *Settings) Bool(key string, def bool) bool {
 	return def
 }
 
-// Set stores one setting and tells every window, so the panel and the main window stay in step.
+// Set stores one setting and tells every window, so the panel and the main window stay in step. `from` names the
+// window that made the change (any string it picks); the broadcast carries it, so that window can skip its own echo
+// (it already shows the value, and an echo arriving after a newer change would undo that change on screen).
 // Calls run one at a time, so the file and the broadcasts follow the order the changes were made in. (The
 // frontend also sends them one after another: Wails runs each binding call on its own goroutine.)
-func (s *Settings) Set(key string, value any) error {
+func (s *Settings) Set(key string, value any, from string) error {
 	s.write.Lock()
 	defer s.write.Unlock()
 	s.mu.Lock()
@@ -79,7 +81,7 @@ func (s *Settings) Set(key string, value any) error {
 		return err
 	}
 	if s.app != nil {
-		s.app.Event.Emit("settings:changed", map[string]any{"key": key, "value": value})
+		s.app.Event.Emit("settings:changed", map[string]any{"key": key, "value": value, "from": from})
 	}
 	return nil
 }

@@ -21,15 +21,15 @@
   --palette-orange: #ba5900;
   --palette-red: #e3231c;
   --palette-gray: #8a8a8f;
-  /* The same hues as text on the window's backgrounds (at least 4.5:1). */
-  --palette-blue-text: #0068e1;
-  --palette-teal-text: #0c7887;
-  --palette-green-text: #177d45;
+  /* The same hues as text on the window's backgrounds, at rest and under --hover (at least 4.5:1). */
+  --palette-blue-text: #0062d5;
+  --palette-teal-text: #0b7280;
+  --palette-green-text: #167641;
   --palette-indigo-text: #5856d6;
-  --palette-purple-text: #9b3fd0;
-  --palette-pink-text: #ce2557;
-  --palette-orange-text: #ad5300;
-  --palette-red-text: #d5211a;
+  --palette-purple-text: #9636ce;
+  --palette-pink-text: #c42353;
+  --palette-orange-text: #a54f00;
+  --palette-red-text: #ca1f19;
 
   --bg: #ffffff;              /* window content */
   --surface: #f2f2f4;         /* sidebar, grouped backgrounds */
@@ -58,22 +58,22 @@
 :root[data-theme="dark"], .gk-theme-dark {
   color-scheme: dark;
   --palette-blue: #006ff0;
-  --palette-teal: #128088;
+  --palette-teal: #12828a;
   --palette-green: #24854e;
-  --palette-indigo: #6360ef;
-  --palette-purple: #a641e4;
+  --palette-indigo: #6663ef;
+  --palette-purple: #a743e4;
   --palette-pink: #dd2664;
   --palette-orange: #b95a07;
   --palette-red: #ea0d00;
   --palette-gray: #6e6e73;
-  --palette-blue-text: #3a96ff;
-  --palette-teal-text: #17a4af;
-  --palette-green-text: #2da963;
-  --palette-indigo-text: #8c8af3;
-  --palette-purple-text: #bf77ec;
-  --palette-pink-text: #e86b95;
-  --palette-orange-text: #ea7209;
-  --palette-red-text: #ff5d54;
+  --palette-blue-text: #58a6ff;
+  --palette-teal-text: #19b4c0;
+  --palette-green-text: #32ba6d;
+  --palette-indigo-text: #9b9af5;
+  --palette-purple-text: #c88aef;
+  --palette-pink-text: #ec82a5;
+  --palette-orange-text: #f68521;
+  --palette-red-text: #ff7b74;
 
   --bg: #1e1e1e;
   --surface: #262628;
@@ -85,7 +85,7 @@
   --text: #f5f5f7;
   --text-2: #aaaaaf;
   --text-3: #6e6e73;
-  --placeholder: #9b9ba0;
+  --placeholder: #a3a3a7;
   --switch-off: #76767a;
   --field: #2c2c2e;
   --field-border: #48484a;
@@ -102,22 +102,22 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --palette-blue: #006ff0;
-    --palette-teal: #128088;
+    --palette-teal: #12828a;
     --palette-green: #24854e;
-    --palette-indigo: #6360ef;
-    --palette-purple: #a641e4;
+    --palette-indigo: #6663ef;
+    --palette-purple: #a743e4;
     --palette-pink: #dd2664;
     --palette-orange: #b95a07;
     --palette-red: #ea0d00;
     --palette-gray: #6e6e73;
-    --palette-blue-text: #3a96ff;
-    --palette-teal-text: #17a4af;
-    --palette-green-text: #2da963;
-    --palette-indigo-text: #8c8af3;
-    --palette-purple-text: #bf77ec;
-    --palette-pink-text: #e86b95;
-    --palette-orange-text: #ea7209;
-    --palette-red-text: #ff5d54;
+    --palette-blue-text: #58a6ff;
+    --palette-teal-text: #19b4c0;
+    --palette-green-text: #32ba6d;
+    --palette-indigo-text: #9b9af5;
+    --palette-purple-text: #c88aef;
+    --palette-pink-text: #ec82a5;
+    --palette-orange-text: #f68521;
+    --palette-red-text: #ff7b74;
 
     --bg: #1e1e1e;
     --surface: #262628;
@@ -129,7 +129,7 @@
     --text: #f5f5f7;
     --text-2: #aaaaaf;
     --text-3: #6e6e73;
-    --placeholder: #9b9ba0;
+    --placeholder: #a3a3a7;
     --switch-off: #76767a;
     --field: #2c2c2e;
     --field-border: #48484a;
@@ -152,6 +152,11 @@
   --on-accent: #ffffff;                     /* text and icons on the accent: at least 4.5:1 */
   --danger: var(--palette-red);             /* destructive fills */
   --danger-text: var(--palette-red-text);   /* error text, destructive menu items */
+  /* Hover and press on accent and danger fills go darker, never lighter, so white on them stays at least 4.5:1. */
+  --accent-hover: color-mix(in srgb, var(--accent) 90%, #000);
+  --accent-active: color-mix(in srgb, var(--accent) 82%, #000);
+  --danger-hover: color-mix(in srgb, var(--danger) 90%, #000);
+  --danger-active: color-mix(in srgb, var(--danger) 82%, #000);
   --on-danger: #ffffff;
   --success: var(--palette-green);
   --scrim: rgba(0, 0, 0, 0.3);  /* behind dialogs */

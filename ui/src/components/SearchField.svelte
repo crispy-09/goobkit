@@ -32,7 +32,7 @@
 <style>
   .gk-search {
     display: flex; align-items: center; gap: var(--space-3); height: var(--control-height); padding: 0 var(--space-3) 0 var(--space-4);
-    border-radius: var(--radius-md); background: var(--hover); color: var(--text-3); min-width: 0;
+    border-radius: var(--radius-md); background: var(--hover); color: var(--text-2); min-width: 0;
   }
   .gk-search:focus-within { box-shadow: var(--focus-ring); }
   .gk-search :global(svg) { flex: none; }
@@ -40,6 +40,6 @@
   input:focus-visible { box-shadow: none; }
   input::placeholder { color: var(--placeholder); }
   input::-webkit-search-cancel-button { display: none; }
-  .clear { display: grid; place-items: center; border: none; background: none; padding: 2px; color: var(--text-3); border-radius: var(--radius-full); }
-  .clear:hover { color: var(--text-2); }
+  .clear { display: grid; place-items: center; border: none; background: none; padding: 2px; color: var(--text-2); border-radius: var(--radius-full); }
+  .clear:hover { color: var(--text); }
 </style>
