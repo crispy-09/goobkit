@@ -33,7 +33,7 @@
   }
   .gk-notice > :global(svg) { flex: none; }
   .info { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); color: var(--text); }
-  .info > :global(svg) { color: var(--accent); }
+  .info > :global(svg) { color: var(--accent-text); }
   .warning { background: var(--notice); color: var(--on-notice); }
   .error { background: var(--error-bg); color: var(--on-error); }
   .success { background: color-mix(in srgb, var(--success) 14%, var(--bg)); color: var(--text); }

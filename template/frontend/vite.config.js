@@ -10,4 +10,8 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [svelte(), wails("./bindings")],
+  // @goobkit/ui is linked from the GoobKit folder ("file:" dependency). Resolve its imports (svelte, @lucide/svelte)
+  // from this app's node_modules, where the link sits, rather than from GoobKit's folder: then an app works without
+  // an npm install in GoobKit, and there is only ever one copy of Svelte.
+  resolve: { preserveSymlinks: true },
 });

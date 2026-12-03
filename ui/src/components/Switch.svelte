@@ -35,7 +35,7 @@
 <style>
   .gk-switch {
     position: relative; flex: none; width: 34px; height: 20px; padding: 0; border: none; border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--fill) 100%, var(--text) 8%);
+    background: var(--switch-off);
     transition: background var(--duration) var(--ease);
   }
   .gk-switch.on { background: var(--accent); }

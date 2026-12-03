@@ -39,11 +39,11 @@
   oncontextmenu={context}
   {...rest}
 >
-  {#if unread}<span class="dot" aria-label="Unread"></span>{/if}
+  {#if unread}<span class="dot" aria-hidden="true"></span>{/if}
   {#if leading}<div class="leading">{@render leading()}</div>{/if}
   <div class="text">
     <div class="top">
-      <span class="title">{title}</span>
+      <span class="title">{title}{#if unread}<span class="gk-visually-hidden">, unread</span>{/if}</span>
       {#if meta}<span class="meta">{meta}</span>{/if}
     </div>
     {#if subtitle}<span class="subtitle" style="-webkit-line-clamp: {lines}; line-clamp: {lines}">{subtitle}</span>{/if}
@@ -69,6 +69,6 @@
     font-size: var(--text-md); color: var(--text-2); line-height: var(--leading-tight);
     display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
   }
-  .selected .meta, .selected .subtitle { color: color-mix(in srgb, var(--on-accent) 82%, transparent); }
+  .selected .meta, .selected .subtitle { color: var(--on-accent); }
   .selected :global(.gk-icon-button) { color: var(--on-accent); }
 </style>

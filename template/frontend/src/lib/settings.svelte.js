@@ -20,9 +20,14 @@ export async function loadSettings() {
   })
 }
 
+// Changes go to Go one after another: each binding call runs on its own goroutine there, so two quick changes
+// sent together could be stored in the wrong order.
+let queue = Promise.resolve()
 export function setSetting(key, value) {
   settings[key] = value
-  return Settings.Set(key, value)
+  const done = queue.then(() => Settings.Set(key, value))
+  queue = done.catch(() => {})
+  return done
 }
 
 export const launchAtLogin = {

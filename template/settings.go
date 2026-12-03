@@ -17,7 +17,8 @@ import (
 type Settings struct {
 	app    *application.App
 	path   string
-	mu     sync.Mutex
+	mu     sync.Mutex // guards values
+	write  sync.Mutex // one Set at a time, from storing the value to telling the windows
 	values map[string]any
 }
 
@@ -62,7 +63,11 @@ func (s *Settings) Bool(key string, def bool) bool {
 }
 
 // Set stores one setting and tells every window, so the panel and the main window stay in step.
+// Calls run one at a time, so the file and the broadcasts follow the order the changes were made in. (The
+// frontend also sends them one after another: Wails runs each binding call on its own goroutine.)
 func (s *Settings) Set(key string, value any) error {
+	s.write.Lock()
+	defer s.write.Unlock()
 	s.mu.Lock()
 	s.values[key] = value
 	data, err := json.MarshalIndent(s.values, "", "  ")

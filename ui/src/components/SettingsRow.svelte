@@ -13,7 +13,8 @@
 <div class="gk-settings-row">
   {#if Icon}<span class="icon"><Icon size={16} strokeWidth={2} aria-hidden="true" /></span>{/if}
   <div class="text">
-    <label id={ids.label} for={ids.control}>{title}</label>
+    <!-- svelte-ignore a11y_click_events_have_key_events (a label: the control itself takes the keys) -->
+    <label id={ids.label} for={ids.control} onclick={(e) => { if (ids.activate) { e.preventDefault(); ids.activate() } }}>{title}</label>
     {#if description}<p id={ids.description}>{description}</p>{/if}
   </div>
   <div class="control">{@render children?.()}</div>

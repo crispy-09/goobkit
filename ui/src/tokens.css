@@ -12,15 +12,24 @@
 /* ---------- Colours: light ---------- */
 :root, .gk-theme-light {
   color-scheme: light;
-  --palette-blue: #0a7cff;
-  --palette-teal: #0e8a9c;
-  --palette-green: #1a8a4c;
+  --palette-blue: #006ff0;
+  --palette-teal: #0d8090;
+  --palette-green: #19864a;
   --palette-indigo: #5856d6;
   --palette-purple: #9b3fd0;
   --palette-pink: #d92c5f;
-  --palette-orange: #c75f00;
-  --palette-red: #e5302a;
+  --palette-orange: #ba5900;
+  --palette-red: #e3231c;
   --palette-gray: #8a8a8f;
+  /* The same hues as text on the window's backgrounds (at least 4.5:1). */
+  --palette-blue-text: #0068e1;
+  --palette-teal-text: #0c7887;
+  --palette-green-text: #177d45;
+  --palette-indigo-text: #5856d6;
+  --palette-purple-text: #9b3fd0;
+  --palette-pink-text: #ce2557;
+  --palette-orange-text: #ad5300;
+  --palette-red-text: #d5211a;
 
   --bg: #ffffff;              /* window content */
   --surface: #f2f2f4;         /* sidebar, grouped backgrounds */
@@ -30,8 +39,10 @@
   --hover: rgba(0, 0, 0, 0.045);
   --pressed: rgba(0, 0, 0, 0.09);
   --text: #1c1c1e;
-  --text-2: #6e6e73;          /* secondary: subtitles, times */
-  --text-3: #a1a1a6;          /* tertiary: placeholders, icons at rest. Not for text that must be read */
+  --text-2: #646469;          /* secondary: subtitles, times. At least 4.5:1 on every surface and fill */
+  --text-3: #a1a1a6;          /* tertiary: icons at rest, disabled text. Never for text that must be read */
+  --placeholder: #67676c;     /* placeholders: at least 4.5:1 on fields and the search field */
+  --switch-off: #8a8a8e;      /* a switch's track when off: at least 3:1 on every background */
   --field: #ffffff;
   --field-border: #d1d1d6;
   --notice: #fff4d6;          /* warning notice background */
@@ -46,15 +57,23 @@
 /* ---------- Colours: dark ---------- */
 :root[data-theme="dark"], .gk-theme-dark {
   color-scheme: dark;
-  --palette-blue: #0a7cff;
-  --palette-teal: #15959f;
-  --palette-green: #2a9d5c;
-  --palette-indigo: #6e6cf0;
-  --palette-purple: #b45ee8;
-  --palette-pink: #e2457a;
-  --palette-orange: #d96a08;
-  --palette-red: #ff453a;
+  --palette-blue: #006ff0;
+  --palette-teal: #128088;
+  --palette-green: #24854e;
+  --palette-indigo: #6360ef;
+  --palette-purple: #a641e4;
+  --palette-pink: #dd2664;
+  --palette-orange: #b95a07;
+  --palette-red: #ea0d00;
   --palette-gray: #6e6e73;
+  --palette-blue-text: #3a96ff;
+  --palette-teal-text: #17a4af;
+  --palette-green-text: #2da963;
+  --palette-indigo-text: #8c8af3;
+  --palette-purple-text: #bf77ec;
+  --palette-pink-text: #e86b95;
+  --palette-orange-text: #ea7209;
+  --palette-red-text: #ff5d54;
 
   --bg: #1e1e1e;
   --surface: #262628;
@@ -64,8 +83,10 @@
   --hover: rgba(255, 255, 255, 0.06);
   --pressed: rgba(255, 255, 255, 0.11);
   --text: #f5f5f7;
-  --text-2: #a1a1a6;
+  --text-2: #aaaaaf;
   --text-3: #6e6e73;
+  --placeholder: #9b9ba0;
+  --switch-off: #76767a;
   --field: #2c2c2e;
   --field-border: #48484a;
   --notice: #3a3000;
@@ -80,15 +101,23 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --palette-blue: #0a7cff;
-    --palette-teal: #15959f;
-    --palette-green: #2a9d5c;
-    --palette-indigo: #6e6cf0;
-    --palette-purple: #b45ee8;
-    --palette-pink: #e2457a;
-    --palette-orange: #d96a08;
-    --palette-red: #ff453a;
+    --palette-blue: #006ff0;
+    --palette-teal: #128088;
+    --palette-green: #24854e;
+    --palette-indigo: #6360ef;
+    --palette-purple: #a641e4;
+    --palette-pink: #dd2664;
+    --palette-orange: #b95a07;
+    --palette-red: #ea0d00;
     --palette-gray: #6e6e73;
+    --palette-blue-text: #3a96ff;
+    --palette-teal-text: #17a4af;
+    --palette-green-text: #2da963;
+    --palette-indigo-text: #8c8af3;
+    --palette-purple-text: #bf77ec;
+    --palette-pink-text: #e86b95;
+    --palette-orange-text: #ea7209;
+    --palette-red-text: #ff5d54;
 
     --bg: #1e1e1e;
     --surface: #262628;
@@ -98,8 +127,10 @@
     --hover: rgba(255, 255, 255, 0.06);
     --pressed: rgba(255, 255, 255, 0.11);
     --text: #f5f5f7;
-    --text-2: #a1a1a6;
+    --text-2: #aaaaaf;
     --text-3: #6e6e73;
+    --placeholder: #9b9ba0;
+    --switch-off: #76767a;
     --field: #2c2c2e;
     --field-border: #48484a;
     --notice: #3a3000;
@@ -116,21 +147,23 @@
  * Declared again in every theme scope: a custom property is computed where it is declared, so these have to be
  * declared where the palette they read is. */
 :root, .gk-theme-light, .gk-theme-dark {
-  --accent: var(--palette-blue);
-  --on-accent: #ffffff;       /* text and icons on the accent */
-  --danger: var(--palette-red);
+  --accent: var(--palette-blue);            /* fills: buttons, selected rows, badges, switches */
+  --accent-text: var(--palette-blue-text);  /* text and thin icons in the accent colour (links, plain buttons) */
+  --on-accent: #ffffff;                     /* text and icons on the accent: at least 4.5:1 */
+  --danger: var(--palette-red);             /* destructive fills */
+  --danger-text: var(--palette-red-text);   /* error text, destructive menu items */
   --on-danger: #ffffff;
   --success: var(--palette-green);
   --scrim: rgba(0, 0, 0, 0.3);  /* behind dialogs */
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-text);
 }
 
-:root[data-accent="teal"],   [data-accent="teal"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-teal); }
-:root[data-accent="green"],  [data-accent="green"] :is(.gk-theme-light, .gk-theme-dark)  { --accent: var(--palette-green); }
-:root[data-accent="indigo"], [data-accent="indigo"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-indigo); }
-:root[data-accent="purple"], [data-accent="purple"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-purple); }
-:root[data-accent="pink"],   [data-accent="pink"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-pink); }
-:root[data-accent="orange"], [data-accent="orange"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-orange); }
+:root[data-accent="teal"],   [data-accent="teal"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-teal); --accent-text: var(--palette-teal-text); }
+:root[data-accent="green"],  [data-accent="green"] :is(.gk-theme-light, .gk-theme-dark)  { --accent: var(--palette-green); --accent-text: var(--palette-green-text); }
+:root[data-accent="indigo"], [data-accent="indigo"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-indigo); --accent-text: var(--palette-indigo-text); }
+:root[data-accent="purple"], [data-accent="purple"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-purple); --accent-text: var(--palette-purple-text); }
+:root[data-accent="pink"],   [data-accent="pink"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-pink); --accent-text: var(--palette-pink-text); }
+:root[data-accent="orange"], [data-accent="orange"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-orange); --accent-text: var(--palette-orange-text); }
 
 /* ---------- Everything else (same in both themes) ---------- */
 :root {

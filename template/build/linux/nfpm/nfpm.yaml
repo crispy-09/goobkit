@@ -9,10 +9,10 @@ platform: "linux"
 version: "0.0.1"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+# Set explicitly: the default read the name and address from git, which would put them in every package.
+maintainer: "Goob <132318773+crispy-09@users.noreply.github.com>"
 description: "GoobKit app template"
 vendor: "Goob"
-homepage: "https://wails.io"
 license: "MIT"
 release: "1"
 

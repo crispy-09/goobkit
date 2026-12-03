@@ -8,6 +8,15 @@
   const f = fieldIds()
 
   let { value = $bindable(), options = [], label, onchange = undefined, disabled = false } = $props()
+  let group = $state()
+  // Clicking the row's title moves to the next option, as a click on a switch's title flips it.
+  if (f) f.activate = () => {
+    if (disabled || !options.length) return
+    const i = options.findIndex((o) => o.value === value)
+    const next = options[(i + 1) % options.length]
+    pick(next.value)
+    group?.querySelector(`[data-value="${CSS.escape(String(next.value))}"]`)?.focus({ focusVisible: false })
+  }
 
   function pick(v) {
     if (disabled || v === value) return
@@ -25,7 +34,7 @@
   }
 </script>
 
-<div class="gk-segmented" class:disabled role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : f?.label} tabindex="-1" onkeydown={key}>
+<div bind:this={group} class="gk-segmented" class:disabled role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : f?.label} tabindex="-1" onkeydown={key}>
   {#each options as o}
     {@const on = o.value === value}
     {@const iconOnly = !!(o.icon && o.iconOnly)}

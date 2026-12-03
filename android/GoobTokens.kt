@@ -28,6 +28,7 @@ enum class GoobAccent { Blue, Teal, Green, Indigo, Purple, Pink, Orange }
 @Immutable
 data class GoobColors(
     val accent: Color,
+    val accentText: Color,
     val onAccent: Color,
     val bg: Color,
     val surface: Color,
@@ -39,6 +40,8 @@ data class GoobColors(
     val text: Color,
     val text2: Color,
     val text3: Color,
+    val placeholder: Color,
+    val switchOff: Color,
     val field: Color,
     val fieldBorder: Color,
     val notice: Color,
@@ -46,6 +49,7 @@ data class GoobColors(
     val errorBg: Color,
     val onError: Color,
     val danger: Color,
+    val dangerText: Color,
     val onDanger: Color,
     val success: Color,
     val isDark: Boolean,
@@ -53,27 +57,46 @@ data class GoobColors(
 
 object GoobPalette {
     // tokens: palette-light
-    val BlueLight = Color(0xFF0A7CFF)
-    val TealLight = Color(0xFF0E8A9C)
-    val GreenLight = Color(0xFF1A8A4C)
+    val BlueLight = Color(0xFF006FF0)
+    val TealLight = Color(0xFF0D8090)
+    val GreenLight = Color(0xFF19864A)
     val IndigoLight = Color(0xFF5856D6)
     val PurpleLight = Color(0xFF9B3FD0)
     val PinkLight = Color(0xFFD92C5F)
-    val OrangeLight = Color(0xFFC75F00)
-    val RedLight = Color(0xFFE5302A)
+    val OrangeLight = Color(0xFFBA5900)
+    val RedLight = Color(0xFFE3231C)
     val GrayLight = Color(0xFF8A8A8F)
+    // the same hues as text on the window's backgrounds (at least 4.5:1)
+    val BlueTextLight = Color(0xFF0068E1)
+    val TealTextLight = Color(0xFF0C7887)
+    val GreenTextLight = Color(0xFF177D45)
+    val IndigoTextLight = Color(0xFF5856D6)
+    val PurpleTextLight = Color(0xFF9B3FD0)
+    val PinkTextLight = Color(0xFFCE2557)
+    val OrangeTextLight = Color(0xFFAD5300)
+    val RedTextLight = Color(0xFFD5211A)
 
     // tokens: palette-dark
-    val BlueDark = Color(0xFF0A7CFF)
-    val TealDark = Color(0xFF15959F)
-    val GreenDark = Color(0xFF2A9D5C)
-    val IndigoDark = Color(0xFF6E6CF0)
-    val PurpleDark = Color(0xFFB45EE8)
-    val PinkDark = Color(0xFFE2457A)
-    val OrangeDark = Color(0xFFD96A08)
-    val RedDark = Color(0xFFFF453A)
+    val BlueDark = Color(0xFF006FF0)
+    val TealDark = Color(0xFF128088)
+    val GreenDark = Color(0xFF24854E)
+    val IndigoDark = Color(0xFF6360EF)
+    val PurpleDark = Color(0xFFA641E4)
+    val PinkDark = Color(0xFFDD2664)
+    val OrangeDark = Color(0xFFB95A07)
+    val RedDark = Color(0xFFEA0D00)
     val GrayDark = Color(0xFF6E6E73)
+    // the same hues as text on the window's backgrounds (at least 4.5:1)
+    val BlueTextDark = Color(0xFF3A96FF)
+    val TealTextDark = Color(0xFF17A4AF)
+    val GreenTextDark = Color(0xFF2DA963)
+    val IndigoTextDark = Color(0xFF8C8AF3)
+    val PurpleTextDark = Color(0xFFBF77EC)
+    val PinkTextDark = Color(0xFFE86B95)
+    val OrangeTextDark = Color(0xFFEA7209)
+    val RedTextDark = Color(0xFFFF5D54)
 
+    /** The accent as a fill (buttons, selected rows, switches): white on it is at least 4.5:1. */
     fun accent(a: GoobAccent, dark: Boolean): Color = when (a) {
         GoobAccent.Blue -> if (dark) BlueDark else BlueLight
         GoobAccent.Teal -> if (dark) TealDark else TealLight
@@ -83,10 +106,22 @@ object GoobPalette {
         GoobAccent.Pink -> if (dark) PinkDark else PinkLight
         GoobAccent.Orange -> if (dark) OrangeDark else OrangeLight
     }
+
+    /** The accent as text or thin icons on the window's backgrounds. */
+    fun accentText(a: GoobAccent, dark: Boolean): Color = when (a) {
+        GoobAccent.Blue -> if (dark) BlueTextDark else BlueTextLight
+        GoobAccent.Teal -> if (dark) TealTextDark else TealTextLight
+        GoobAccent.Green -> if (dark) GreenTextDark else GreenTextLight
+        GoobAccent.Indigo -> if (dark) IndigoTextDark else IndigoTextLight
+        GoobAccent.Purple -> if (dark) PurpleTextDark else PurpleTextLight
+        GoobAccent.Pink -> if (dark) PinkTextDark else PinkTextLight
+        GoobAccent.Orange -> if (dark) OrangeTextDark else OrangeTextLight
+    }
 }
 
 fun goobLightColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     accent = GoobPalette.accent(accent, dark = false),
+    accentText = GoobPalette.accentText(accent, dark = false),
     onAccent = Color(0xFFFFFFFF),
     // tokens: light
     bg = Color(0xFFFFFFFF),
@@ -97,8 +132,10 @@ fun goobLightColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     hover = Color(0x0B000000),   // rgba(0, 0, 0, 0.045)
     pressed = Color(0x17000000), // rgba(0, 0, 0, 0.09)
     text = Color(0xFF1C1C1E),
-    text2 = Color(0xFF6E6E73),
+    text2 = Color(0xFF646469),
     text3 = Color(0xFFA1A1A6),
+    placeholder = Color(0xFF67676C),
+    switchOff = Color(0xFF8A8A8E),
     field = Color(0xFFFFFFFF),
     fieldBorder = Color(0xFFD1D1D6),
     notice = Color(0xFFFFF4D6),
@@ -107,6 +144,7 @@ fun goobLightColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     onError = Color(0xFF9F1D17),
     // end tokens
     danger = GoobPalette.RedLight,
+    dangerText = GoobPalette.RedTextLight,
     onDanger = Color(0xFFFFFFFF),
     success = GoobPalette.GreenLight,
     isDark = false,
@@ -114,6 +152,7 @@ fun goobLightColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
 
 fun goobDarkColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     accent = GoobPalette.accent(accent, dark = true),
+    accentText = GoobPalette.accentText(accent, dark = true),
     onAccent = Color(0xFFFFFFFF),
     // tokens: dark
     bg = Color(0xFF1E1E1E),
@@ -124,8 +163,10 @@ fun goobDarkColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     hover = Color(0x0FFFFFFF),   // rgba(255, 255, 255, 0.06)
     pressed = Color(0x1CFFFFFF), // rgba(255, 255, 255, 0.11)
     text = Color(0xFFF5F5F7),
-    text2 = Color(0xFFA1A1A6),
+    text2 = Color(0xFFAAAAAF),
     text3 = Color(0xFF6E6E73),
+    placeholder = Color(0xFF9B9BA0),
+    switchOff = Color(0xFF76767A),
     field = Color(0xFF2C2C2E),
     fieldBorder = Color(0xFF48484A),
     notice = Color(0xFF3A3000),
@@ -134,6 +175,7 @@ fun goobDarkColors(accent: GoobAccent = GoobAccent.Blue) = GoobColors(
     onError = Color(0xFFFF9D97),
     // end tokens
     danger = GoobPalette.RedDark,
+    dangerText = GoobPalette.RedTextDark,
     onDanger = Color(0xFFFFFFFF),
     success = GoobPalette.GreenDark,
     isDark = true,

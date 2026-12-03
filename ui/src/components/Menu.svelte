@@ -144,7 +144,7 @@
     border-radius: var(--radius-sm); white-space: nowrap;
   }
   .item.active { background: var(--accent); color: var(--on-accent); }
-  .item.danger { color: var(--danger); }
+  .item.danger { color: var(--danger-text); }
   .item.danger.active { background: var(--danger); color: var(--on-danger); }
   .item.disabled { opacity: 0.4; }
   .check { width: 14px; display: grid; place-items: center; flex: none; }

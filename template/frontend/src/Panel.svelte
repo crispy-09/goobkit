@@ -27,6 +27,8 @@
   // Each time the panel opens: start fresh, with the caret in the search field.
   Events.On('panel:shown', () => {
     query = ''
+    chosen = 0
+    document.querySelector('.places')?.scrollTo(0, 0)
     search?.focus()
   })
   // Nothing open inside the panel: Escape hides it.

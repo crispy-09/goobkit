@@ -44,14 +44,14 @@
   .sm { width: var(--control-height-sm); height: var(--control-height-sm); border-radius: var(--radius-sm); }
   .plain:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   .plain:active:not(:disabled) { background: var(--pressed); }
-  .plain.on { color: var(--accent); }
+  .plain.on { color: var(--accent-text); }
 
   .round, .round-accent { border-radius: var(--radius-full); width: 34px; height: 34px; }
   .round.sm, .round-accent.sm { width: 26px; height: 26px; }
   .round.lg, .round-accent.lg { width: 44px; height: 44px; }
   .round { background: var(--fill); color: var(--text); }
   .round:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 100%, var(--text) 8%); }
-  .round.on { background: color-mix(in srgb, var(--accent) 18%, var(--fill)); color: var(--accent); }
+  .round.on { background: color-mix(in srgb, var(--accent) 18%, var(--fill)); color: var(--accent-text); }
   .round-accent { background: var(--accent); color: var(--on-accent); }
   .round-accent:hover:not(:disabled) { filter: brightness(1.08); }
   .round:active:not(:disabled), .round-accent:active:not(:disabled) { transform: scale(0.94); }

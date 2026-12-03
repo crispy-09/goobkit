@@ -6,6 +6,8 @@ The shared design system for the Goob apps: one set of colours, type and compone
 
 ![The gallery: every component, light and dark](docs/screenshots/gallery.png)
 
+![The rest of the gallery](docs/screenshots/gallery-2.png)
+
 ## What's here
 
 | Folder | What it is |
@@ -28,7 +30,7 @@ cd template && wails3 build   # the template app (see template/README.md)
 
 ## Decisions
 
-- **Wails v3** (v3.1.0). v3 is stable now (3.0.0, then 3.1.0). Its NSPanel window class, tray-attached windows and built-in single instance and autostart are what the menu bar panel and the template need; v2 has none of them.
+- **Wails v3** (v3.1.0). v3 is stable now (3.0.0, then 3.1.0). The menu bar panel needs its NSPanel window class and tray-attached windows, which v2 doesn't have; v3 also has a tray API and launch at login built in. (v2 does have a single-instance lock, so that one isn't a reason.)
 - **An npm package**, `@goobkit/ui`. Each app depends on it with `"file:../GoobKit/ui"` (the apps sit next to GoobKit under `~/projects/goobeco/`), or later a git URL. It's the usual way to share Svelte components, and one version is fixed per app in its lockfile.
 - **Lucide** for icons (`@lucide/svelte`, ISC licence): line icons close in spirit to SF Symbols, a full Svelte 5 package, and only the icons an app imports are bundled. Sizes: 18 px in toolbars and rows, 14 to 15 px in fields and menus, stroke 2. Apps depend on `@lucide/svelte` themselves, at GoobKit's version.
 - **One palette, one accent per app.** Components read only `--accent`; an app picks its accent once with `setAccent('teal')`. GoobMessages stays blue and GoobLink teal; the others choose from the palette when they're built.
@@ -41,7 +43,7 @@ cd template && wails3 build   # the template app (see template/README.md)
 - **Accent:** `<html data-accent="blue|teal|green|indigo|purple|pink|orange">`, default blue.
 - **Reduced motion:** all durations go to 0.
 
-Renamed from GoobMessages' names (the apps adopt the new names when they move to GoobKit, including GoobMessages' matugen `theme.css` template):
+Changes from GoobMessages' stylesheet. The apps adopt the new names when they move to GoobKit, including GoobMessages' matugen `theme.css` template. Renamed:
 
 | GoobMessages | GoobKit |
 | --- | --- |
@@ -52,9 +54,27 @@ Renamed from GoobMessages' names (the apps adopt the new names when they move to
 | `--radius` (18px) | `--radius-bubble` |
 | `--shadow` | `--shadow-lg` |
 
-Added: `--raised` (menus, dialogs, groups), `--pressed`, `--error-bg` / `--on-error`, `--success`, the palette, and the scales. GoobMessages uses about a dozen text sizes; they are snapped to seven (11, 12, 13, 14, 15, 17, 21 px). The 11.5 and 12.5 px sizes became 12 and 13.
+Values changed or dropped (all other colours keep GoobMessages' values):
 
-**Contrast:** white on the accent is at least 3:1 for every palette colour, which is enough for the semibold text and icons used on accents. Blue (GoobMessages' existing `#0a7cff`) is 3.9:1. `--text-3` is for placeholders and resting icons, not for text that must be read.
+| GoobMessages | GoobKit | Why |
+| --- | --- | --- |
+| `--blue` `#0a7cff` (both themes) | `--accent` `#006ff0` (fills); `--accent-text` `#0068e1` light, `#3a96ff` dark (text) | White on `#0a7cff` is 3.9:1, under 4.5:1 for 13–14 px text. |
+| `--blue-top` `#3398ff` (sent-bubble gradient) | dropped | Used only by GoobMessages' bubbles; white on it is 3.0:1. GoobMessages can keep a gradient locally if its top still reaches 4.5:1. |
+| `--danger` `#ff3b30` (both themes) | `--danger` `#e3231c` light, `#ea0d00` dark (fills); `--danger-text` `#d5211a` light, `#ff5d54` dark | White on `#ff3b30` is 3.5:1; red text needs its own value per theme. |
+| `--text-2` `#6e6e73` light, `#a1a1a6` dark | `#646469` light, `#aaaaaf` dark | The old values are 4.2:1 and 4.4:1 on `--fill` (segmented controls, chips). |
+| `--text-3` as placeholder colour | `--placeholder` `#67676c` light, `#9b9ba0` dark | `--text-3` is 2.6:1 (light) and 2.8:1 (dark). It is kept for resting icons and disabled text only. |
+| Font sizes 10, 11.5, 12.5, 18, 19, 20, 40, 84 px | 11, 12, 13 for text; none for the rest | GoobMessages uses 15 sizes; GoobKit has seven (11, 12, 13, 14, 15, 17, 21 px). 18–20 px are emoji glyphs in its reaction picker and 40 / 84 px big emoji: those stay local to GoobMessages, not tokens. 10 px (reaction counts) becomes 11. |
+| Radii 2, 3, 7, 12, 15, 16, 32 px | 7 → 8 (`--radius-md`), 12 → 10 (`--radius-lg`, popovers); the rest local | 2 and 3 px (a quote bar, a favicon), 15 px (reaction chip), 16 px (media in bubbles) and 32 px (login artwork) belong to GoobMessages' own message components. |
+
+Added: `--raised` (menus, dialogs, groups), `--pressed`, `--error-bg` / `--on-error`, `--success`, `--accent-text`, `--danger-text`, `--placeholder`, `--switch-off`, the palette with a text variant per hue, and the scales.
+
+**Contrast** (WCAG 2), checked by `npm test` for both themes:
+
+- White on every accent fill (buttons, selected rows, badges, menu highlight) and on the danger fill: at least **4.5:1**.
+- Accent-coloured text (`--accent-text`: plain buttons, toast actions) and `--danger-text` (error lines, destructive menu items): at least 4.5:1 on the window, surface and raised backgrounds.
+- `--text` and `--text-2` on every background and fill, and `--placeholder` on fields: at least 4.5:1.
+- A switch's off track (`--switch-off`): at least **3:1** against every background.
+- `--text-3` is only for resting icons and disabled text, never for text that must be read.
 
 **Android:** `android/GoobTokens.kt` holds the same colours, spacing, radii, type scale and durations as Compose values, plus a `GoobTheme(accent) { … }` that also fills a Material 3 colour scheme. `npm test` checks that every colour in it matches `tokens.css`. **The Kotlin file hasn't been compiled**: there is no Android toolchain on this Mac.
 
@@ -87,10 +107,10 @@ Helpers: `tooltip` (action), `listNav` (arrow keys in a list), `onEscape` / `pus
 
 ### Keyboard and accessibility minimums
 
-Every component meets these:
+What the components are built to do:
 
-- **Everything works from the keyboard.** Focus is always visible as an accent ring, and is drawn only for keyboard focus, not for clicks.
-- **Every icon-only control has a name**, which is also its tooltip.
+- **Every control can be reached and used from the keyboard**, and focus is drawn as an accent ring only for keyboard focus, not for clicks. **On macOS, Tab only reaches buttons, switches and lists with Full Keyboard Access on** (System Settings → Keyboard → Keyboard navigation), or with Option-Tab; without it, WebKit's Tab moves only between text fields, as in other Mac apps. That is the system's setting and GoobKit doesn't override it.
+- **Every icon-only control has a name**, which is also its tooltip. An unread dot is announced as part of its row ("Weekend plans, unread").
 - **Switches, steppers, sliders, pickers and segmented controls use their proper ARIA roles** and announce their value: the stepper with its unit, the slider with its value text.
 - **Menus:** ↑/↓, Home/End, first-letter jump, Enter/Space, Escape. Focus goes in when a menu opens and back where it was when it closes.
 - **Lists:** ↑/↓, Home/End (`listNav`), with one Tab stop per list.
@@ -115,8 +135,8 @@ So the thin native shell fallback isn't needed. Details and limits are in [templ
 [`contracts/media-source.md`](contracts/media-source.md) defines it:
 
 - **Discovery:** a per-user runtime folder holding descriptor files and Unix sockets.
-- **Trust:** same-user checks, a code-signature check on macOS, and a switch per source in each consumer.
-- **Messages:** JSON lines with handshake, state, queue, lyrics, artwork, commands and hand-over.
+- **Trust:** same-user checks on every system; on macOS, an allowlist of Goob apps signed by the same team as the app checking (an ad hoc build connects to nothing); and a switch per source in each consumer. How a third-party source would be approved later is written down too.
+- **Messages:** JSON lines with handshake, state (with the position rules lyrics need), queue with paging, lyrics with word timings, artwork, commands, hand-over, and what happens on broken input and timeouts.
 
 The Go and Swift helper libraries are not written yet; they come when GoobBar or GoobMusic needs them.
 
@@ -135,6 +155,8 @@ On **macOS 27.2 (Apple Silicon)**:
 
 - `npm test` passes: helpers, plus the token checks (dark lists identical, Android colours match).
 - The gallery was built and rendered in WebKit (the engine the apps use on the Mac). Checked in screenshots: both themes, the menu (in the dark column's theme), a toast with action, the dialog.
+- The contrast figures above are computed from the tokens by `npm test`; nobody has checked them with a contrast tool on screen.
+- Starting a new app from the template was done from a clean copy in a scratch folder, built, and its window opened (see the template README).
 - The template was built, packaged as `.app` and run, and driven with real clicks and key presses. The full list is in [template/README.md](template/README.md#checked-so-far).
 
 **Not checked:**
@@ -144,7 +166,7 @@ On **macOS 27.2 (Apple Silicon)**:
 - **The gallery in WebView2 and WebKitGTK.**
 - **The Android sheet:** not compiled.
 - **The components with a screen reader.**
-- **Keyboard behaviour of each component by hand.** The panel's keys were checked; the menus' and lists' keys in the gallery were not.
+- **Keyboard behaviour of each component by hand.** Checked by hand with real key presses: the menu bar panel (typing, ↓ into the list, ↑/↓, Enter, Escape clearing the search and then closing). Not checked by hand: Tab order with Full Keyboard Access, the menus' keys, the dialog's focus trap, the stepper and slider keys.
 
 ## Quirks and limits
 
@@ -155,5 +177,5 @@ On **macOS 27.2 (Apple Silicon)**:
 
 ## Open questions
 
-- **Signing identity:** the media source contract's macOS signature check needs the Team ID the apps will be signed with.
+- **Signing:** the media source contract's macOS checks and its runtime folder need the apps signed with one Developer ID team. Until then, ad hoc builds don't connect to each other.
 - **Publishing `@goobkit/ui`:** `file:` paths work while every repo is local. Once they have remotes, use a git dependency or a private registry.

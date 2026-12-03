@@ -37,7 +37,7 @@
   .secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--field) 100%, var(--text) 5%); }
   .secondary:active:not(:disabled) { background: color-mix(in srgb, var(--field) 100%, var(--text) 10%); }
 
-  .plain { background: transparent; color: var(--accent); padding: 0 var(--space-4); }
+  .plain { background: transparent; color: var(--accent-text); padding: 0 var(--space-4); }
   .plain:hover:not(:disabled) { background: var(--hover); }
   .plain:active:not(:disabled) { background: var(--pressed); }
 

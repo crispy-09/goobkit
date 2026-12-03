@@ -42,9 +42,9 @@
     font-size: var(--text-base); outline: none;
     transition: box-shadow var(--duration-fast);
   }
-  input::placeholder { color: var(--text-3); }
+  input::placeholder { color: var(--placeholder); }
   input:focus { box-shadow: var(--focus-ring); }
   input.invalid { border-color: var(--danger); }
   input:disabled { opacity: 0.5; }
-  .error { margin: 0; font-size: var(--text-sm); color: var(--danger); }
+  .error { margin: 0; font-size: var(--text-sm); color: var(--danger-text); }
 </style>

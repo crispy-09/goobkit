@@ -51,7 +51,7 @@ for (const [theme, vars, Suffix] of [['light', light, 'Light'], ['dark', dark, '
       const want = argb(value)
       if (!want) continue // shadows: not colours on Android
       if (name.startsWith('palette-')) {
-        const kname = name.slice(8)[0].toUpperCase() + name.slice(9) + Suffix
+        const kname = name.slice(8).split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('') + Suffix
         const m = kt.match(new RegExp(`val ${kname} = Color\\(0x([0-9A-F]{8})\\)`))
         assert.ok(m, `GoobPalette.${kname} missing`)
         assert.equal(m[1], want, `GoobPalette.${kname}`)
@@ -63,5 +63,36 @@ for (const [theme, vars, Suffix] of [['light', light, 'Light'], ['dark', dark, '
       checked++
     }
     assert.ok(checked > 20)
+  })
+}
+
+// Contrast (WCAG 2): text 4.5:1 at the sizes the components use, controls' shapes 3:1.
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+const lum = (h) => {
+  const [r, g, b] = rgb(h).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+const hues = ['blue', 'teal', 'green', 'indigo', 'purple', 'pink', 'orange', 'red']
+
+for (const [theme, v] of [['light', light], ['dark', dark]]) {
+  const grounds = ['bg', 'surface', 'raised']
+  const check = (fg, bgs, min) => {
+    for (const b of bgs) assert.ok(ratio(v[fg] ?? fg, v[b] ?? b) >= min, `${theme}: ${fg} on ${b} is ${ratio(v[fg] ?? fg, v[b] ?? b).toFixed(2)}, needs ${min}`)
+  }
+  test(`${theme}: contrast`, () => {
+    for (const h of hues) {
+      check('#ffffff', [`palette-${h}`], 4.5)             // white text on accent fills: buttons, selected rows, badges
+      check(`palette-${h}-text`, grounds, 4.5)            // accent-coloured text
+    }
+    check('text', [...grounds, 'fill', 'field'], 4.5)
+    check('text-2', [...grounds, 'fill', 'field'], 4.5)
+    check('placeholder', ['field', ...grounds], 4.5)
+    check('switch-off', grounds, 3)
+    check('on-notice', ['notice'], 4.5)
+    check('on-error', ['error-bg'], 4.5)
   })
 }

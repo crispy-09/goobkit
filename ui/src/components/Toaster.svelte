@@ -35,10 +35,10 @@
     animation: gk-toast-in var(--duration-slow) var(--ease);
   }
   .toast.success :global(svg) { color: var(--success); }
-  .toast.error :global(svg) { color: var(--danger); }
+  .toast.error :global(svg) { color: var(--danger-text); }
   @keyframes gk-toast-in { from { opacity: 0; transform: translateY(8px); } }
   button {
-    border: none; background: none; color: var(--accent); font-weight: var(--weight-semibold); font-size: var(--text-md);
+    border: none; background: none; color: var(--accent-text); font-weight: var(--weight-semibold); font-size: var(--text-md);
     padding: 2px var(--space-3); margin-right: calc(-1 * var(--space-2)); border-radius: var(--radius-full);
   }
   button:hover { background: var(--hover); }

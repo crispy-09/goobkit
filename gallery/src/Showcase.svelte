@@ -242,7 +242,7 @@
   .rows { height: 100%; padding: var(--space-4); }
   .avatar {
     width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--weight-semibold);
-    background: color-mix(in srgb, var(--accent) 20%, var(--fill)); color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 20%, var(--fill)); color: var(--accent-text);
   }
   :global(.selected) .avatar { background: color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
   .hint { color: var(--text-2); font-size: var(--text-sm); margin: var(--space-4) var(--space-4) 0; }
