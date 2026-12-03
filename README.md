@@ -9,6 +9,7 @@ The shared design system for the Goob apps: one set of colours, type and compone
 - **Tokens:** colours (light and dark), type scale, spacing, radii, shadows, motion. One CSS file of custom properties, plus the same values as a short sheet for the Android apps (Jetpack Compose) so the phone apps match.
 - **Components (Svelte):** window frame with sidebar and content, list rows, buttons (text, icon, round action), switches, pickers, steppers, text fields, search field, progress bar, toast/notice line, settings panes with groups and footers, dialogs, context menus, media transport controls.
 - **App template:** a Wails project that opens an empty GoobKit window on all three systems, with the build scripts, tray/menu bar icon, single-instance handling, settings storage and autostart already wired, so a new app starts by copying it.
+- **Shared contracts:** what the apps agree on besides looks. The first is the **media source** contract (described in the root README): its written definition, and small helper libraries for speaking it, in Go for the apps and in Swift for GoobBar. GoobKit is therefore the ecosystem's shared kit, not only its stylesheet; the contract part has no UI and can be used without the rest.
 - **Guidelines:** short written rules the apps have settled on (below).
 
 ## Starting material
@@ -37,6 +38,7 @@ The Mac apps' SwiftUI settings (GoobLink's `mac/Sources/GoobLink/SettingsView.sw
 3. The app template: an empty window with sidebar, a settings pane and a tray icon, building and running on macOS, Windows and Linux.
    It includes a **menu bar panel on the Mac drawn with the web UI**: GoobLink's main surface is one, and the user wants it on the shared UI if it can be done well. This is the thing to prove early; if a web view in a popover can't be made to feel right (opening instantly, closing on click-away, keyboard focus), the fallback is a thin native shell that holds the web view.
 4. Check the gallery and the template on all three systems (the user has a Mac; Windows and Linux need a machine or VM).
+5. Write the media source contract down (messages, fields, how a source is found and trusted). The helper libraries can wait until GoobBar or GoobMusic needs them, but the definition should exist before either starts.
 
 ## Open questions
 
