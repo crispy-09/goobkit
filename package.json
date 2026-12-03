@@ -1,0 +1,11 @@
+{
+  "name": "goobkit",
+  "private": true,
+  "description": "GoobKit workspace: the @goobkit/ui package, its gallery and the app template's frontend",
+  "workspaces": ["ui", "gallery", "template/frontend"],
+  "scripts": {
+    "gallery": "npm run dev -w gallery",
+    "build": "npm run build -w gallery && npm run build -w template/frontend",
+    "test": "npm test -w ui"
+  }
+}

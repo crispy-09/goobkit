@@ -1,0 +1,29 @@
+{
+  "name": "@goobkit/ui",
+  "version": "0.1.0",
+  "description": "GoobKit: tokens and Svelte 5 components shared by the Goob desktop apps",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "svelte": "./src/index.js",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./tokens.css": "./src/tokens.css",
+    "./base.css": "./src/base.css"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test src/lib/*.test.js"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.86.0"
+  },
+  "peerDependencies": {
+    "svelte": "^5.46.4"
+  }
+}

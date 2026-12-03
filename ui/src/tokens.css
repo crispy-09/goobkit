@@ -1,0 +1,189 @@
+/*
+ * GoobKit tokens: the values every Goob desktop app is drawn with.
+ * The same values for Android are in android/GoobTokens.kt; change both together (a test compares them).
+ *
+ * Theme:  <html data-theme="light|dark">, or no attribute to follow the system.
+ *         Part of a page can be themed with class="gk-theme-light" or "gk-theme-dark".
+ * Accent: <html data-accent="blue|teal|green|indigo|purple|pink|orange">, default blue.
+ *
+ * The dark colours appear twice (forced dark, and system dark); keep the two lists identical (tested).
+ */
+
+/* ---------- Colours: light ---------- */
+:root, .gk-theme-light {
+  color-scheme: light;
+  --palette-blue: #0a7cff;
+  --palette-teal: #0e8a9c;
+  --palette-green: #1a8a4c;
+  --palette-indigo: #5856d6;
+  --palette-purple: #9b3fd0;
+  --palette-pink: #d92c5f;
+  --palette-orange: #c75f00;
+  --palette-red: #e5302a;
+  --palette-gray: #8a8a8f;
+
+  --bg: #ffffff;              /* window content */
+  --surface: #f2f2f4;         /* sidebar, grouped backgrounds */
+  --raised: #ffffff;          /* menus, dialogs, popovers, groups on --surface */
+  --separator: #dedee2;       /* hairlines and borders */
+  --fill: #e9e9eb;            /* neutral filled shapes (switch track, received bubble) */
+  --hover: rgba(0, 0, 0, 0.045);
+  --pressed: rgba(0, 0, 0, 0.09);
+  --text: #1c1c1e;
+  --text-2: #6e6e73;          /* secondary: subtitles, times */
+  --text-3: #a1a1a6;          /* tertiary: placeholders, icons at rest. Not for text that must be read */
+  --field: #ffffff;
+  --field-border: #d1d1d6;
+  --notice: #fff4d6;          /* warning notice background */
+  --on-notice: #6b4e00;
+  --error-bg: #ffe5e3;
+  --on-error: #9f1d17;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.12);   /* menus, tooltips, toasts */
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.18);  /* dialogs */
+}
+
+/* ---------- Colours: dark ---------- */
+:root[data-theme="dark"], .gk-theme-dark {
+  color-scheme: dark;
+  --palette-blue: #0a7cff;
+  --palette-teal: #15959f;
+  --palette-green: #2a9d5c;
+  --palette-indigo: #6e6cf0;
+  --palette-purple: #b45ee8;
+  --palette-pink: #e2457a;
+  --palette-orange: #d96a08;
+  --palette-red: #ff453a;
+  --palette-gray: #6e6e73;
+
+  --bg: #1e1e1e;
+  --surface: #262628;
+  --raised: #2c2c2e;
+  --separator: #38383a;
+  --fill: #3b3b3d;
+  --hover: rgba(255, 255, 255, 0.06);
+  --pressed: rgba(255, 255, 255, 0.11);
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #6e6e73;
+  --field: #2c2c2e;
+  --field-border: #48484a;
+  --notice: #3a3000;
+  --on-notice: #ffd76a;
+  --error-bg: #3d1614;
+  --on-error: #ff9d97;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --palette-blue: #0a7cff;
+    --palette-teal: #15959f;
+    --palette-green: #2a9d5c;
+    --palette-indigo: #6e6cf0;
+    --palette-purple: #b45ee8;
+    --palette-pink: #e2457a;
+    --palette-orange: #d96a08;
+    --palette-red: #ff453a;
+    --palette-gray: #6e6e73;
+
+    --bg: #1e1e1e;
+    --surface: #262628;
+    --raised: #2c2c2e;
+    --separator: #38383a;
+    --fill: #3b3b3d;
+    --hover: rgba(255, 255, 255, 0.06);
+    --pressed: rgba(255, 255, 255, 0.11);
+    --text: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #6e6e73;
+    --field: #2c2c2e;
+    --field-border: #48484a;
+    --notice: #3a3000;
+    --on-notice: #ffd76a;
+    --error-bg: #3d1614;
+    --on-error: #ff9d97;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* ---------- Colours made from the ones above ----------
+ * Declared again in every theme scope: a custom property is computed where it is declared, so these have to be
+ * declared where the palette they read is. */
+:root, .gk-theme-light, .gk-theme-dark {
+  --accent: var(--palette-blue);
+  --on-accent: #ffffff;       /* text and icons on the accent */
+  --danger: var(--palette-red);
+  --on-danger: #ffffff;
+  --success: var(--palette-green);
+  --scrim: rgba(0, 0, 0, 0.3);  /* behind dialogs */
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+:root[data-accent="teal"],   [data-accent="teal"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-teal); }
+:root[data-accent="green"],  [data-accent="green"] :is(.gk-theme-light, .gk-theme-dark)  { --accent: var(--palette-green); }
+:root[data-accent="indigo"], [data-accent="indigo"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-indigo); }
+:root[data-accent="purple"], [data-accent="purple"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-purple); }
+:root[data-accent="pink"],   [data-accent="pink"] :is(.gk-theme-light, .gk-theme-dark)   { --accent: var(--palette-pink); }
+:root[data-accent="orange"], [data-accent="orange"] :is(.gk-theme-light, .gk-theme-dark) { --accent: var(--palette-orange); }
+
+/* ---------- Everything else (same in both themes) ---------- */
+:root {
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "Cantarell", "Inter", Ubuntu, Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-xs:   11px;  /* badges, shortcut hints */
+  --text-sm:   12px;  /* captions, group titles, explanations under a group */
+  --text-md:   13px;  /* secondary lines, controls in dense places */
+  --text-base: 14px;  /* body */
+  --text-lg:   15px;  /* emphasised body, panel titles */
+  --text-xl:   17px;  /* dialog titles */
+  --text-2xl:  21px;  /* pane titles */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tight: 1.25;
+  --leading: 1.4;
+
+  /* Spacing: a 4px grid with 2px and 6px for tight spots */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+  --space-8: 32px;
+
+  /* Radii */
+  --radius-xs: 4px;    /* checkboxes, small chips */
+  --radius-sm: 6px;    /* menu items, small controls */
+  --radius-md: 8px;    /* icon buttons, fields, search */
+  --radius-lg: 10px;   /* buttons, list rows, menus, groups */
+  --radius-xl: 14px;   /* dialogs, panels */
+  --radius-bubble: 18px;
+  --radius-full: 999px;
+
+  /* Sizes */
+  --control-height: 30px;     /* icon buttons, fields, search, pickers */
+  --control-height-sm: 24px;
+  --row-height: 36px;         /* settings and list rows with one line */
+  --icon-size: 18px;
+  --icon-size-sm: 14px;
+  --sidebar-width: 220px;
+
+  /* Motion */
+  --duration-fast: 0.12s;   /* hover, press, fades */
+  --duration: 0.18s;        /* switches, menus opening */
+  --duration-slow: 0.3s;    /* toasts, panels */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0s; --duration: 0s; --duration-slow: 0s; }
+}
