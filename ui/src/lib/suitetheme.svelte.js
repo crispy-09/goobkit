@@ -89,7 +89,7 @@ export function setSuiteTheme(change) {
   Object.assign(suiteTheme, change, { error: '' })
   if (change.source === 'custom' || ('custom' in change && suiteTheme.source === 'custom')) suiteTheme.seed = suiteTheme.custom
   render()
-  if (!backend) return
+  if (!backend?.set) return
   pending = { ...pending, ...change }
   clearTimeout(timer)
   timer = setTimeout(flush, 'custom' in change ? 150 : 0)

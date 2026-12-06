@@ -1,0 +1,22 @@
+# theme (Go)
+
+The Go side of the suite theme contract (`../../contracts/theme.md`, which is the authority). A self-contained module, `goobkit/theme`; it depends on `golang.org/x/sys`, `github.com/fsnotify/fsnotify` and, on Linux, `github.com/godbus/dbus/v5` (which Wails already pulls in). Apps use it with a `replace` line pointing at this folder (`replace goobkit/theme => ../GoobKit/go/theme`).
+
+## What it does
+
+- **Folder** (`Folder`): macOS `config/` in the App Group container `<TeamID>.dev.goob` (Team ID from the program's own signature, container path from `NSFileManager`, both through cgo), or `~/Library/Application Support/Goob/config/` for a build without a Team ID; Linux `$XDG_CONFIG_HOME/goob/`; Windows `%APPDATA%\Goob\` (known folder). `GOOB_CONFIG_DIR` replaces it (development setting).
+- **Reading** (`Store.Load`, `Store.State`): the contract's rules. Missing, broken (not JSON, not an object, over 64 KiB) or newer files give the defaults, and `Status` says which; a bad field is that field's default. `external.json` is read with the same care.
+- **Writing** (`Store.Update`): under `theme.lock` (`flock` / `LockFileEx`, 2 s wait, then `ErrBusy`), reads again, changes, writes a temporary file and renames it. Known fields in a fixed order, unknown fields kept as they were. No write when nothing changes. Never over a newer file (`ErrNewer`); over a broken one only for a user's change.
+- **Service** (`NewService`): what an app binds to its frontend. `Get() State` (the settings plus the seed in effect, the external palette, and `locked`), `Set(Change) error`. Watches the folder and calls `OnChange` with every new state.
+- **Resolving** (unless `NoResolve`): for `wallpaper` and `system`, a cheap fingerprint of the input every 2 s and after every file change (the accent colour; the wallpaper's path, size and modification time); only when it differs from `seedFrom` does it decode the picture and write `seed` and `seedFrom`. So whichever app notices first does the work and the others see the file change and stop at the fingerprint. Two apps resolving at once write once (the second finds the same values under the lock).
+- **Inputs** (`SystemInputs`): macOS: `AppleAccentColor` from the global preferences mapped to the system's accent colours (Graphite `#8c8c8c`; Multicolour is the system blue; anything else falls back to `NSColor.controlAccentColor`), `NSWorkspace desktopImageURLForScreen:` for the main screen, decoded by ImageIO as a 128 px thumbnail (JPEG, PNG, HEIC, …). Windows: `HKCU\Software\Microsoft\Windows\DWM\AccentColor`, `HKCU\Control Panel\Desktop\WallPaper` or `TranscodedWallpaper`. Linux: the desktop portal's `accent-color`, GNOME's `picture-uri` (or `-dark`) through `gsettings`, KDE Plasma's `Image=` in `plasma-org.kde.plasma.desktop-appletsrc`. On Linux and Windows pictures are decoded with Go's JPEG, PNG and GIF decoders.
+- **Picture → seed** (`SeedFromImage`, `SeedFromPixels`): Material's quantise (Wu, then k-means) and score, ported from the same code `@goobkit/ui` vendors, giving the same seed for the same pixels.
+- **`cmd/goobtheme`**: `folder`, `get`, `set key=value…`, `watch [-resolve]` (prints each state with the time in ms), `inputs` (this system's accent, wallpaper and its seed; read only), `seed <picture>`.
+
+## Why file system events, with a check every 2 s
+
+`fsnotify` on the folder (kqueue on macOS, inotify on Linux, ReadDirectoryChangesW on Windows) sees an atomic rename into the folder within milliseconds, so a change shows in other apps almost at once and nothing polls the disk many times a second. The folder is watched rather than the file, because a rename replaces the file and a watch on the old one would be lost. The 2 s check (a `stat` of two files) is the safety net for a missed event and is also when the inputs are looked at, which have no event to watch on every system.
+
+## Checked
+
+See the GoobKit README ("What has been checked", suite theme) for figures. In short: `go test -race ./...` on macOS (reading rules, unknown fields kept, no-change writes skipped, broken and newer files, two processes taking the lock 200 times without losing a change, two services following each other, resolving with injected inputs and generated pictures, four resolvers at once writing once, the seed port against the JS code). **Linux and Windows: built (`GOOS=linux`, `GOOS=windows`), not run.** Their folder, lock and input code is written from documentation.

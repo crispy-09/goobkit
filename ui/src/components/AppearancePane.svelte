@@ -40,6 +40,12 @@
   const locked = $derived(suiteTheme.locked)
   const current = $derived(suiteTheme.custom || suiteTheme.seed || presetColours[0])
 
+  // "One colour" starts from the colour in use, so choosing it changes nothing until a colour is picked.
+  function pickSource(v) {
+    if (v === 'custom' && !suiteTheme.custom) setSuiteTheme({ source: v, custom: suiteTheme.seed || presetColours[0] })
+    else setSuiteTheme({ source: v })
+  }
+
   function pickCustom(hex) {
     setSuiteTheme({ custom: hex.toLowerCase() })
   }
@@ -83,7 +89,7 @@
 
   <SettingsGroup title="Colour" {footer}>
     <SettingsRow title="Colour from">
-      <Picker value={suiteTheme.source} options={sourceOptions} disabled={locked} onchange={(v) => setSuiteTheme({ source: v })} />
+      <Picker value={suiteTheme.source} options={sourceOptions} disabled={locked} onchange={pickSource} />
     </SettingsRow>
     {#if suiteTheme.source === 'custom'}
       <SettingsRow title="Colour">
