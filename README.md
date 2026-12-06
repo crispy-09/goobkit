@@ -141,6 +141,65 @@ So the thin native shell fallback isn't needed. Details and limits are in [templ
 
 GoobBar has its own Swift implementation of the consumer side and a test source (macOS only). GoobKit's shared Go and Swift helper libraries are not written yet; the Go one comes with GoobMusic.
 
+## Suite theme
+
+[`contracts/theme.md`](contracts/theme.md) defines one small file every Goob app reads and watches: appearance (system, light, dark), the colour source (wallpaper by default; system accent, one custom colour, an external tool such as matugen, or each app's own accent) and a seed colour. Changing it in one app changes every open app within a fraction of a second.
+
+- **`go/theme`** (Go module `goobkit/theme`): the folder per system, load with the reading rules, locked atomic save, watching, and finding the seed from the wallpaper or the system accent. Its `Service` is bound to the frontend by Wails as it is.
+- **`@goobkit/ui`**: `paletteFromSeed` (seed → accent, accent text and faint background tint for light and dark, in Material's HCT space, contrast-checked), `applyTheme` / `applyPalette` (with a short cross-fade), `seedFromImage` (album artwork → seed, in the web view), `followSuiteTheme` (one call: load, apply, follow changes) and the **`AppearancePane`** settings component.
+- **`contrib/matugen/`**: a matugen template that writes `external.json`.
+
+### Adopting the suite theme
+
+In an app built from the template (the template already does all of this):
+
+1. **Go module** (`go.mod`), next to the other GoobKit modules:
+
+   ```
+   require goobkit/theme v0.0.0
+   replace goobkit/theme => ../GoobKit/go/theme
+   ```
+
+2. **Go** (`main.go`): make the service, bind it, start it once the app exists.
+
+   ```go
+   import "goobkit/theme"
+
+   suiteTheme := theme.NewService(theme.Options{})
+   app := application.New(application.Options{ /* … */ Services: []application.Service{application.NewService(suiteTheme)}})
+   suiteTheme.Start(func(s theme.State) { app.Event.Emit("goob:theme", s) })
+   defer suiteTheme.Close()
+   ```
+
+3. **Frontend** (`main.js`), replacing `setAccent(...)` and any theme setting of the app's own:
+
+   ```js
+   import { Events } from '@wailsio/runtime'
+   import { followSuiteTheme } from '@goobkit/ui'
+   import { Service as SuiteTheme } from '../bindings/goobkit/theme/index.js'
+
+   await followSuiteTheme({
+     accent: 'blue', // the app's own accent, used for the "app" source and as the last fallback
+     get: () => SuiteTheme.Get(),
+     set: (change) => SuiteTheme.Set(change),
+     subscribe: (fn) => Events.On('goob:theme', (e) => fn(e.data)),
+   })
+   ```
+
+   The bindings path is the same in every app: it follows the Go package `goobkit/theme`, not the app's module.
+
+4. **Settings:** put `<AppearancePane />` (from `@goobkit/ui`) in the settings, as its own pane or inside one, and remove the app's own theme control.
+
+5. **Local colour (optional)**, such as following album artwork. Never written to the file:
+
+   ```js
+   import { seedFromImage, setLocalSeed } from '@goobkit/ui'
+   setLocalSeed(await seedFromImage(artworkUrl)) // cross-fades to the artwork's colour
+   setLocalSeed(null)                            // back to the suite's colour
+   ```
+
+   `seedFromImage` takes an image URL, an `<img>`, an `ImageBitmap` or a canvas, scales it to 128 px and runs Material's quantise and score. Artwork from another origin needs CORS (or a data/blob URL), or the canvas can't be read. The same is in Go (`theme.SeedFromImage(image.Image)`) for a backend that has the bytes anyway.
+
 ## Design rules settled with the user
 
 - One look on every platform. No Liquid Glass, no per-platform theme.
