@@ -136,6 +136,14 @@ Every app turns a seed into colours with `paletteFromSeed` from `@goobkit/ui`. I
 
 Because the function is part of GoobKit, apps built on different GoobKit versions can draw a seed slightly differently; the file never holds derived colours, so updating GoobKit is enough to bring them back in line.
 
+### Apps that can't run the palette code
+
+`paletteFromSeed` exists in JavaScript (and the seed extraction also in Go). A native app that can't run it (GoobBar is Swift) must not approximate: whoever writes `seed` also writes what it derives, so every reader shows exactly the same colours.
+
+- `theme.json` carries `"derived": {"for": "#rrggbb", "tint": true, "light": {"accent": "#…", "accentText": "#…", "onAccent": "#…"}, "dark": {…}}`. `for` and `tint` say which seed and tint setting the values were made from.
+- A reader uses `derived` only when `for` equals the seed in force (and `tint` matches); otherwise it falls back to its own app accent until a writer catches up. Apps that can run the palette code ignore `derived` when reading and derive for themselves, so a stale block can never spread.
+- Every writer that can run the palette code (any Wails app; the Go module has the port) fills `derived` whenever it writes a seed, and repairs a missing or stale block when it notices one, under the same lock and "skip when nothing changed" rules as any other write. `source: app` has no shared seed and therefore no `derived`.
+
 ## Local overrides
 
 An app may colour itself from something of its own for a while, such as GoobMusic following the artwork of the song that is playing. Such an override is **local to that app, never written to `theme.json`** and never seen by the other apps. The app applies its own seed with the same functions (`paletteFromSeed`, `applyPalette`, `seedFromImage`); the appearance still comes from the file, and when the override ends the app goes back to the suite's colour. An app that offers this has its own switch for it, in its own settings.

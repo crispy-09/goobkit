@@ -278,6 +278,9 @@ A later `subscribe` **replaces** the set of topics; it doesn't add to it. Topics
 | `playItems` | "Play these tracks, starting here, from this position": what hand-over needs. |
 | `shuffle`, `repeat`, `volume` | The setting can be read in `state` and changed by command. |
 | `rate` | The playback rate can be changed with `setRate`. (`state.rate` is always there.) |
+| `like` | The track's liked state can be read (`state.track.liked`, a bool; left out when unknown) and changed with `setLiked`. |
+| `queueEdit` | The queue can be changed: `moveQueueItem`, `removeQueueItem`, `clearQueue`. Needs `queue`. |
+| `levels` | The `levels` topic: sound levels for visualisers, below. |
 
 Without any capability: the `state` topic, `subscribe`, `getState` and `ping`.
 
@@ -414,6 +417,10 @@ Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the
 | `setRepeat` | `repeat` | `mode` (`off`, `all`, `one`) | |
 | `setVolume` | `volume` | `volume` (0–1) | |
 | `setRate` | `rate` | `rate` | |
+| `setLiked` | `like` | `liked` (bool), `trackId` (optional) | Likes or unlikes the playing track. With `trackId`, the source replies `stale` and does nothing if that is no longer the playing track, so a tap that lands just after a track change can't like the wrong song. The new value arrives in `state`. |
+| `moveQueueItem` | `queueEdit` | `index`, `itemId`, `to` | Moves the item at `index` so that it ends up at index `to` in the whole queue. `itemId` is checked as for `playQueueItem` (`stale` if it doesn't match). Moving the playing item keeps it playing. |
+| `removeQueueItem` | `queueEdit` | `index`, `itemId` | Removes that item, with the same check. Removing the playing item moves on to the next, as `next` would. |
+| `clearQueue` | `queueEdit` | | Removes everything after the playing item; what is playing carries on. |
 | `playItems` | `playItems` | `items`, `start`, `position`, `paused`, `from` | Hand-over, below. |
 | `getArtwork` | `artwork` | `artworkId`, `maxSize` (px, optional) | Reply: `{"type": "artwork", "re": …, "mime": "image/jpeg", "width": 600, "height": 600, "data": "<base64>"}`. At most 512 KB of image data; the source scales it down to fit. |
 | `ping` | | | Reply `ok`. For checking a connection that has been quiet. |
@@ -492,6 +499,15 @@ On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a p
 - on the source side only (asked by the probe, not used by a real consumer): the `queue` window, `getQueue` paging, `playQueueItem` with `stale`, and `playItems` with its reply.
 
 Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Linux or Windows; the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
+
+### Sound levels
+
+A visualiser should move with the real sound, and only the player has the samples: a consumer measuring the computer's sound output would need the system's audio recording permission and still wouldn't know whose sound it is. So a source with the `levels` capability sends them.
+
+- A consumer subscribes to the topic `levels` like any other. The source sends levels **only while at least one consumer is subscribed to it and sound is playing**; when playback stops it sends one last message with every band at 0 and then nothing.
+- `{"type": "levels", "at": 1764712345123, "bands": [0.12, 0.4, …]}`. `at` is the time (Unix ms) at which that sound reaches the output, on the same footing as `positionAt`, so a consumer applies `outputLatency` the way it does for lyrics. `bands` holds 8 to 64 numbers from low to high frequency, each 0 to 1 on a scale the source chooses to look right (for instance −60 dB to 0 dB mapped to 0–1); the count stays the same for a connection.
+- At most 30 messages a second. They are exempt from the 64-message back-pressure rule in one way: a source drops a `levels` message rather than queue it behind others, so levels never delay `state` and never get a consumer disconnected.
+- Levels are for showing and nothing else: a consumer doesn't store them or pass them on beyond its own display, and they aren't part of `getState`.
 
 ## Later phases
 
