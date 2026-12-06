@@ -108,7 +108,7 @@ Each source writes `<key>.json` (mode `0600`; at most 64 KiB), replacing it atom
 - `socket`: the socket's file name in the folder, always `<key>.sock`.
 - `pid`: for the user's information only (shown when a connection is refused). It is not a liveness check: process ids are reused.
 
-A consumer **ignores** a descriptor that isn't valid JSON, is larger than 64 KiB, has another `contract`, has an `id` that isn't a valid source id or whose key isn't the file's name, or has a `socket` other than `<key>.sock`. It **lists but doesn't connect to** one whose `protocols` share no version with its own (shown as needing an update, see "Versions"), and one whose id isn't on its list of known sources is ignored in this phase (see "Third-party sources").
+A consumer **ignores** a descriptor that isn't valid JSON, is larger than 64 KiB, has another `contract`, has an `id` that isn't a valid source id or whose key isn't the file's name, or has a `socket` other than `<key>.sock`. It **lists but doesn't connect to** one whose `protocols` share no version with its own (shown as needing an update, see "Versions"), and one whose id isn't known to it is ignored in this phase (see "Third-party sources"). An id is **known** when it equals an identifier on the consumer's source list or begins with one followed by a dot: the same rule check 3 applies, so an app on the list can offer a second source (`dev.goob.music.radio`) without every consumer being rebuilt.
 
 Consumers watch the folder (FSEvents / inotify / ReadDirectoryChangesW, or a rescan every few seconds) and connect to new descriptors. There is no central registry and no daemon: a source is available exactly while its descriptor is there and its socket answers. A descriptor whose socket refuses the connection is skipped until the descriptor changes or the next rescan.
 
@@ -490,7 +490,7 @@ These are settled as far as stated and deliberately left for the phase named.
 
 ### Third-party sources
 
-Version 1 is first-party only: on every system a consumer ignores descriptors whose id isn't on its compiled list. When the ecosystem opens up, approval works like this, in each consumer:
+Version 1 is first-party only: on every system a consumer ignores descriptors whose id isn't known to it (equal to, or below, an identifier on its compiled list; see "Descriptor"). When the ecosystem opens up, approval works like this, in each consumer:
 
 1. On macOS, the consumer lists a refused source under "Other sources", with what its signature says: its identifier, the developer's name and Team ID from the certificate, or "not signed by a developer".
 2. The user approves it with a switch, off at first. The consumer records the source's **designated requirement** (`SecCodeCopyDesignatedRequirement`): for a developer-signed app that is "this identifier, this team", so updates keep working; for an ad hoc build it is the code's hash, so every rebuild has to be approved again.
