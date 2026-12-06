@@ -144,6 +144,9 @@ type Source struct {
 // 1/30 s, so no window of a second holds more than 30.
 var levelInterval = time.Second/LevelsPerSecond + time.Millisecond
 
+// levelSlack is how early a levels message may be and still go out (it then takes the next slot).
+const levelSlack = 5 * time.Millisecond
+
 // Serve starts a source: finds the runtime folder, takes the lock, clears its own leftovers, binds the socket, and
 // only then writes the descriptor. Close undoes it in the contract's order.
 func Serve(cfg Config) (*Source, error) {

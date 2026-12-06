@@ -39,7 +39,7 @@ func (s *Source) PublishLevels(at int64, bands []float64) bool {
 		s.levelsProblemLocked("the band count of levels changed")
 		return false
 	}
-	if now := time.Now(); now.Sub(s.levelsLast) < levelInterval {
+	if now := time.Now(); now.Sub(s.levelsLast) < levelInterval-levelSlack {
 		return false
 	}
 	if at <= 0 {
@@ -76,7 +76,15 @@ func (s *Source) levelsProblemLocked(msg string) {
 }
 
 func (s *Source) sendLevelsLocked(at int64, bands []float64) {
-	s.levelsLast = time.Now()
+	// levelsLast is the slot this message fills, not the instant it left: a message up to levelSlack early takes the
+	// next slot, so a source ticking at 30 a second with ordinary timer jitter loses nothing and the average stays
+	// at 30 a second or under.
+	now := time.Now()
+	if slot := s.levelsLast.Add(levelInterval); slot.After(now) && slot.Sub(now) <= levelSlack {
+		s.levelsLast = slot
+	} else {
+		s.levelsLast = now
+	}
 	line := encode(map[string]any{"type": "levels", "at": at, "bands": bands})
 	for c := range s.conns {
 		if c.subscribed("levels") {
