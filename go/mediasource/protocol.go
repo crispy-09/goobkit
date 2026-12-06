@@ -24,6 +24,9 @@ const (
 	CapRepeat    = "repeat"
 	CapVolume    = "volume"
 	CapRate      = "rate"
+	CapLike      = "like"      // state.track.liked and setLiked
+	CapQueueEdit = "queueEdit" // moveQueueItem, removeQueueItem, clearQueue (needs CapQueue too)
+	CapLevels    = "levels"    // the `levels` topic
 )
 
 // Error codes.
@@ -61,6 +64,9 @@ const (
 	MaxArtworkBytes   = 512 << 10
 	MaxPlayItems      = 200
 	StateInterval     = 100 * time.Millisecond // at most 10 states a second
+	LevelsMin         = 8                      // bands in a levels message: 8 to 64
+	LevelsMax         = 64
+	LevelsPerSecond   = 30 // at most this many levels messages a second
 	capID             = 128
 	capText           = 300
 	capName           = 100
@@ -97,6 +103,9 @@ type Track struct {
 	Year        int               `json:"year,omitempty"`
 	Artwork     *ArtworkRef       `json:"artwork,omitempty"`
 	External    map[string]string `json:"external,omitempty"`
+	// Liked is the `like` capability's state: nil when unknown (and always left out by a source without the
+	// capability). Only state.track carries it meaningfully; queue items may.
+	Liked *bool `json:"liked,omitempty"`
 }
 
 // Can says what the buttons may do right now.

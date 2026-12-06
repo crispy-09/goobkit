@@ -54,6 +54,19 @@ func (c *conn) sendRaw(line []byte) {
 
 func (c *conn) send(m map[string]any) { c.sendRaw(encode(m)) }
 
+// sendDroppable queues a line only when nothing else waits for this consumer; otherwise it is dropped. It never
+// disconnects and never fills the backlog (levels).
+func (c *conn) sendDroppable(line []byte) {
+	if len(c.out) > 0 {
+		return
+	}
+	select {
+	case <-c.done:
+	case c.out <- line:
+	default:
+	}
+}
+
 func (c *conn) close(why string) {
 	c.closeOnce.Do(func() {
 		close(c.done)
@@ -282,6 +295,10 @@ func (c *conn) handle(typ string, m map[string]json.RawMessage) bool {
 				return true
 			}
 		}
+		if e := s.staleCheck(cmd); e != nil {
+			c.send(errReply(id, e.Code, e.Message))
+			return true
+		}
 		if cmd.PlayItems != nil {
 			cmd.PlayItems.OwnIDs = cmd.PlayItems.From == s.cfg.ID
 		}
@@ -490,7 +507,7 @@ func (c *conn) subscribe(id json.RawMessage, m map[string]json.RawMessage) {
 		return
 	}
 	s := c.s
-	need := map[string]string{"state": "", "queue": CapQueue, "lyrics": CapLyrics}
+	need := map[string]string{"state": "", "queue": CapQueue, "lyrics": CapLyrics, "levels": CapLevels}
 	for _, t := range topics {
 		capName, known := need[t]
 		if !known || (capName != "" && !s.caps[capName]) {
@@ -511,6 +528,7 @@ func (c *conn) subscribe(id json.RawMessage, m map[string]json.RawMessage) {
 		}
 	}
 	c.topics = next
+	defer s.levelsListenersLocked()
 	c.send(reply(id, map[string]any{"type": "ok"}))
 	for _, t := range added {
 		if line := s.topicEventLocked(t); line != nil {
@@ -577,6 +595,37 @@ func parseCommand(typ string, m map[string]json.RawMessage) (Command, []string, 
 		}
 		cmd.Index, cmd.ItemID = i, item
 		return cmd, []string{CapQueue}, nil
+	case "setLiked":
+		b, ok := boolean(m, "liked")
+		if !ok {
+			return bad("liked is true or false")
+		}
+		cmd.Liked = b
+		if _, has := m["trackId"]; has {
+			t, ok := str(m, "trackId")
+			if !ok || t == "" {
+				return bad("trackId is a track id")
+			}
+			cmd.TrackID = t
+		}
+		return cmd, []string{CapLike}, nil
+	case "moveQueueItem", "removeQueueItem":
+		i, okI := optInt(m, "index", -1)
+		item, okS := str(m, "itemId")
+		if !okI || i < 0 || !okS {
+			return bad("index and itemId are needed")
+		}
+		cmd.Index, cmd.ItemID = i, item
+		if typ == "moveQueueItem" {
+			to, okT := optInt(m, "to", -1)
+			if _, has := m["to"]; !has || !okT || to < 0 {
+				return bad("to is an index in the queue")
+			}
+			cmd.To = to
+		}
+		return cmd, []string{CapQueueEdit, CapQueue}, nil
+	case "clearQueue":
+		return cmd, []string{CapQueueEdit, CapQueue}, nil
 	case "playItems":
 		p, err := parsePlayItems(m)
 		if err != nil {

@@ -20,7 +20,11 @@ import (
 // command out afterwards (the consumer has already been told `busy`).
 type Handler interface {
 	// Command carries out a command (play, pause, togglePlay, next, previous, seek, setShuffle, setRepeat,
-	// setVolume, setRate, playQueueItem, playItems). The returned fields are added to the `ok` reply (playItems:
+	// setVolume, setRate, playQueueItem, playItems, and with their capabilities setLiked, moveQueueItem,
+	// removeQueueItem, clearQueue). setLiked with a TrackID and the queue edits and playQueueItem with an ItemID
+	// must be checked against the source's own current state: return Errorf(CodeStale, …) and do nothing when the
+	// track or the item no longer fits. (For setLiked and the queue edits the Source has already refused what
+	// doesn't fit what it last published, but only the handler knows the truth between two publishes.) The returned fields are added to the `ok` reply (playItems:
 	// PlayItemsReply). Return an *Error to choose the error code.
 	Command(ctx context.Context, c Command) (map[string]any, error)
 	// Artwork returns the artwork with the source's own id, scaled to fit maxSize (0: the source's choice) and
@@ -36,8 +40,11 @@ type Command struct {
 	Mode      string     // setRepeat: off, all, one
 	Volume    float64    // setVolume, 0 to 1
 	Rate      float64    // setRate
-	Index     int        // playQueueItem
-	ItemID    string     // playQueueItem
+	Index     int        // playQueueItem, moveQueueItem, removeQueueItem
+	ItemID    string     // playQueueItem, moveQueueItem, removeQueueItem
+	To        int        // moveQueueItem: the index the item ends up at
+	Liked     bool       // setLiked
+	TrackID   string     // setLiked: "" when the consumer named no track
 	PlayItems *PlayItems // playItems
 	Consumer  ConsumerInfo
 }
@@ -90,6 +97,11 @@ type Config struct {
 	// ConsumersChanged is called (on its own goroutine) when a consumer has said hello or gone.
 	ConsumersChanged func([]ConsumerInfo)
 	Logf             func(format string, args ...any)
+	// LevelsListening is called (on its own goroutine, one call at a time, always with the latest value) when the
+	// first consumer subscribes to `levels` (true) and when the last one goes or unsubscribes (false). A source
+	// with the `levels` capability starts and stops computing sound levels from it. Optional;
+	// Source.LevelsWanted answers the same question at any moment.
+	LevelsListening func(listening bool)
 }
 
 // Source serves one source id. Its methods are safe from any goroutine.
@@ -116,7 +128,21 @@ type Source struct {
 	stateSent time.Time
 	stateWait *time.Timer
 	notifyMu  sync.Mutex
+
+	// levels (all guarded by mu)
+	levelsBands     int         // the band count of this source, fixed by its first levels message
+	levelsLast      time.Time   // when the last levels message went out
+	levelsLive      bool        // non-zero levels have gone out since the last all-zero message
+	levelsTimer     *time.Timer // a deferred final all-zero message
+	levelsListening bool        // someone is subscribed to `levels`
+	levelsCalled    bool        // the value LevelsListening was last called with (guarded by lvNotifyMu)
+	lvNotifyMu      sync.Mutex
+	levelsBad       bool // an invalid levels message was logged already
 }
+
+// levelInterval is the least time between two levels messages (a variable so tests can change it). A little over
+// 1/30 s, so no window of a second holds more than 30.
+var levelInterval = time.Second/LevelsPerSecond + time.Millisecond
 
 // Serve starts a source: finds the runtime folder, takes the lock, clears its own leftovers, binds the socket, and
 // only then writes the descriptor. Close undoes it in the contract's order.
@@ -252,6 +278,9 @@ func (s *Source) Close() error {
 	if s.stateWait != nil {
 		s.stateWait.Stop()
 	}
+	if s.levelsTimer != nil {
+		s.levelsTimer.Stop()
+	}
 	s.mu.Unlock()
 	os.Remove(s.files.desc)
 	s.ln.Close()
@@ -352,6 +381,7 @@ func (s *Source) drop(c *conn) {
 	s.mu.Lock()
 	was := s.conns[c] && c.greeted
 	delete(s.conns, c)
+	s.levelsListenersLocked()
 	s.mu.Unlock()
 	if was {
 		s.consumersChanged()
@@ -364,8 +394,12 @@ func (s *Source) drop(c *conn) {
 func (s *Source) PublishState(st State) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	wasSound := s.soundLocked()
 	s.state = st
 	s.haveState = true
+	if wasSound && !s.soundLocked() {
+		s.levelsStopLocked()
+	}
 	if s.closed || s.stateWait != nil {
 		return // a send is already scheduled; it will carry this value
 	}
@@ -388,7 +422,11 @@ func (s *Source) currentStateLocked() State {
 	if !s.haveState {
 		return State{Playback: Stopped, Rate: 1, PositionAt: NowMs()}.clean(NowMs())
 	}
-	return s.state.clean(NowMs())
+	st := s.state.clean(NowMs())
+	if !s.caps[CapLike] && st.Track != nil {
+		st.Track.Liked = nil
+	}
+	return st
 }
 
 func (s *Source) stateEventLocked() map[string]any {
@@ -410,6 +448,9 @@ func (s *Source) PublishQueue(q QueueSnapshot) {
 	items := make([]Track, len(q.Items))
 	for i, t := range q.Items {
 		items[i] = t.clean()
+		if !s.caps[CapLike] {
+			items[i].Liked = nil
+		}
 	}
 	q.Items = items
 	s.mu.Lock()
@@ -472,3 +513,30 @@ func encode(m map[string]any) []byte {
 }
 
 var _ = fs.ErrNotExist
+
+// staleCheck checks setLiked and the queue edits against what the source last published: a request that names a
+// track or item that isn't there is `stale`, and an edit's `to` outside the queue is `invalid`. (The handler still
+// checks against its own state.) Nil when the command may go on.
+func (s *Source) staleCheck(cmd Command) *Error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch cmd.Type {
+	case "setLiked":
+		if cmd.TrackID == "" {
+			return nil
+		}
+		st := s.currentStateLocked()
+		if st.Track == nil || st.Track.ID != Cut(cmd.TrackID, capID) {
+			return Errorf(CodeStale, "That track isn't playing any more")
+		}
+	case "moveQueueItem", "removeQueueItem":
+		items := s.queue.Items
+		if cmd.Index >= len(items) || items[cmd.Index].ID != Cut(cmd.ItemID, capID) {
+			return Errorf(CodeStale, "The queue has changed")
+		}
+		if cmd.Type == "moveQueueItem" && cmd.To >= len(items) {
+			return Errorf(CodeInvalid, "to is an index in the queue")
+		}
+	}
+	return nil
+}

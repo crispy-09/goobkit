@@ -66,9 +66,22 @@ type Client struct {
 	next    int
 	waiting map[int]chan map[string]any
 	events  chan map[string]any
+	levels  chan Levels
 	done    chan struct{}
 	err     error
+
+	lvBands int // the band count of this connection's levels, fixed by the first valid message
 }
+
+// Levels is a `levels` message: At is when this sound reaches the output (Unix ms, as positionAt), Bands holds
+// 8 to 64 values from low to high frequency, each 0 to 1. A message of all zeros means the sound stopped.
+type Levels struct {
+	At    int64
+	Bands []float64
+}
+
+// Has says whether the source declared the capability.
+func (w *Welcome) Has(capability string) bool { return slices.Contains(w.Capabilities, capability) }
 
 // Dial connects to the source id in folder as consumer me: checks 1 and 2 (with checker, against allowed
 // signing identifiers; none given means id itself), hello, and check 3 on the welcome.
@@ -102,7 +115,7 @@ func Dial(ctx context.Context, folder, id string, checker Checker, allowed []str
 		nc.Close()
 		return nil, nil, err
 	}
-	c := &Client{nc: nc, waiting: map[int]chan map[string]any{}, events: make(chan map[string]any, 256), done: make(chan struct{})}
+	c := &Client{nc: nc, waiting: map[int]chan map[string]any{}, events: make(chan map[string]any, 256), levels: make(chan Levels, 4), done: make(chan struct{})}
 	go c.read()
 	r, err := c.Request(ctx, map[string]any{"type": "hello", "protocols": Protocols, "consumer": me})
 	if err != nil {
@@ -141,6 +154,7 @@ func (c *Client) read() {
 		}
 		c.mu.Unlock()
 		close(c.events)
+		close(c.levels)
 		close(c.done)
 	}()
 	for {
@@ -162,6 +176,15 @@ func (c *Client) read() {
 			c.mu.Unlock()
 			if ch != nil {
 				ch <- m
+			}
+			continue
+		}
+		if m["type"] == "levels" {
+			if l, ok := c.checkLevels(m); ok {
+				select {
+				case c.levels <- l: // the display wants the newest: a full channel drops this one
+				default:
+				}
 			}
 			continue
 		}
@@ -218,3 +241,84 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Close ends the connection.
 func (c *Client) Close() error { return c.nc.Close() }
+
+// Levels are the `levels` messages (after Subscribe with "levels"), checked: at least 8 and at most 64 bands, the
+// same number every time on this connection, values clamped to 0–1; others are dropped. A consumer that falls behind
+// loses messages here rather than the connection: the channel holds a few. Closed when the connection ends.
+func (c *Client) Levels() <-chan Levels { return c.levels }
+
+func (c *Client) checkLevels(m map[string]any) (Levels, bool) {
+	raw, ok := m["bands"].([]any)
+	at, okAt := m["at"].(float64)
+	if !ok || !okAt || len(raw) < LevelsMin || len(raw) > LevelsMax || (c.lvBands != 0 && c.lvBands != len(raw)) {
+		return Levels{}, false
+	}
+	l := Levels{At: int64(at), Bands: make([]float64, len(raw))}
+	for i, v := range raw {
+		f, ok := v.(float64)
+		if !ok {
+			return Levels{}, false
+		}
+		l.Bands[i] = clamp01(f)
+	}
+	c.lvBands = len(raw)
+	return l, true
+}
+
+// Silent says whether every band is 0: the final message when sound stops.
+func (l Levels) Silent() bool {
+	for _, b := range l.Bands {
+		if b != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// Subscribe sets the topics (replacing the earlier set, as the contract says), e.g. "state", "queue", "levels".
+func (c *Client) Subscribe(ctx context.Context, topics ...string) error {
+	if topics == nil {
+		topics = []string{}
+	}
+	return c.do(ctx, map[string]any{"type": "subscribe", "topics": topics})
+}
+
+// SetLiked likes or unlikes the playing track. trackID may be "" (no check); otherwise an *Error with code
+// CodeStale comes back when that track isn't playing any more.
+func (c *Client) SetLiked(ctx context.Context, liked bool, trackID string) error {
+	m := map[string]any{"type": "setLiked", "liked": liked}
+	if trackID != "" {
+		m["trackId"] = trackID
+	}
+	return c.do(ctx, m)
+}
+
+// MoveQueueItem moves the item at index (whose id the consumer saw as itemID) so that it ends at index to.
+// *Error CodeStale when the queue no longer has that item there.
+func (c *Client) MoveQueueItem(ctx context.Context, index int, itemID string, to int) error {
+	return c.do(ctx, map[string]any{"type": "moveQueueItem", "index": index, "itemId": itemID, "to": to})
+}
+
+// RemoveQueueItem removes the item at index, with the same check.
+func (c *Client) RemoveQueueItem(ctx context.Context, index int, itemID string) error {
+	return c.do(ctx, map[string]any{"type": "removeQueueItem", "index": index, "itemId": itemID})
+}
+
+// ClearQueue removes everything after the playing item.
+func (c *Client) ClearQueue(ctx context.Context) error {
+	return c.do(ctx, map[string]any{"type": "clearQueue"})
+}
+
+// do sends a request and turns an error reply into an *Error (check Code against the Code constants).
+func (c *Client) do(ctx context.Context, m map[string]any) error {
+	r, err := c.Request(ctx, m)
+	if err != nil {
+		return err
+	}
+	if r["type"] == "error" {
+		code, _ := r["code"].(string)
+		msg, _ := r["message"].(string)
+		return &Error{Code: code, Message: msg}
+	}
+	return nil
+}
