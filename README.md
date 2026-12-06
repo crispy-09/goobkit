@@ -94,7 +94,7 @@ All in `ui/src/components/`, exported from `@goobkit/ui`:
 | Component | For |
 | --- | --- |
 | `AppWindow` | The window frame: sidebar, optional toolbar, content. Leaves room for the macOS traffic lights and makes the top strip drag the window. |
-| `Sidebar`, `SidebarItem` | Sidebar with header and footer slots; items with a coloured icon tile, label and count. Headings: `<p class="gk-sidebar-heading">`. |
+| `Sidebar`, `SidebarItem` | Sidebar with header and footer slots; items with a one-colour line icon (accent when selected), label and count. Headings: `<p class="gk-sidebar-heading">`. |
 | `ListRow` | List rows: leading slot, title, one or two lines of subtitle, time/length, trailing slot, unread dot, selected state, right-click. |
 | `Button` | Text buttons: primary, secondary, plain, danger. |
 | `IconButton` | Icon buttons with a tooltip (`label` is required): plain, round, round-accent; `pressed` for toggles. |
