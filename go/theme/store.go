@@ -87,7 +87,8 @@ func (s *Store) State() State {
 
 // Update changes theme.json under the lock: it reads the file again, calls fn with the settings (fn returns false
 // to change nothing), and writes the result atomically, keeping fields it doesn't know. Nothing is written when the
-// result equals the file. A newer file is never written (ErrNewer); a broken one only when user is true.
+// result equals the file. The `derived` block is filled and repaired on every write, and repaired when fn changes
+// nothing (derived.go). A newer file is never written (ErrNewer); a broken one only when user is true.
 func (s *Store) Update(user bool, fn func(*Settings) bool) (written bool, err error) {
 	if err := ensureFolder(s.Dir); err != nil {
 		return false, err
@@ -107,8 +108,15 @@ func (s *Store) Update(user bool, fn func(*Settings) bool) (written bool, err er
 		}
 		f = file{settings: Defaults(), raw: map[string]json.RawMessage{}}
 	}
-	if !fn(&f.settings) {
-		return false, nil
+	changed := fn(&f.settings)
+	if !changed && f.status != StatusOK {
+		return false, nil // nothing to change, and a missing file isn't created just to hold a repair
+	}
+	if f.raw == nil {
+		f.raw = map[string]json.RawMessage{}
+	}
+	if fixed := s.syncDerived(&f, changed); !changed && !fixed {
+		return false, nil // nothing changed and the block is right: the file isn't touched, not even to tidy it
 	}
 	data := f.encode()
 	if old, _, err := readLimited(s.path(FileName)); err == nil && bytes.Equal(old, data) {

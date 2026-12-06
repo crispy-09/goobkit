@@ -165,6 +165,7 @@ func (f file) encode() []byte {
 		{"tint", s.Tint, true},
 		{"seed", s.Seed, s.Seed != ""},
 		{"seedFrom", s.SeedFrom, s.SeedFrom != ""},
+		{derivedKey, f.raw[derivedKey], len(f.raw[derivedKey]) > 0},
 	}
 	isKnown := map[string]bool{}
 	var b bytes.Buffer

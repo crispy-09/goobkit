@@ -158,7 +158,7 @@ func (s *Service) run() {
 	defer tick.Stop()
 	// File events come in bursts (a write is a create, a write and a rename); they are handled together.
 	var settle <-chan time.Time
-	s.resolve()
+	s.maintain()
 	for {
 		select {
 		case <-s.stop:
@@ -176,9 +176,9 @@ func (s *Service) run() {
 		case <-settle:
 			settle = nil
 			s.refresh()
-			s.resolve()
+			s.maintain()
 		case <-s.kick:
-			s.resolve()
+			s.maintain()
 		case <-tick.C:
 			mod, size, ext := s.stamps()
 			s.mu.Lock()
@@ -187,8 +187,25 @@ func (s *Service) run() {
 			if !same {
 				s.refresh()
 			}
-			s.resolve()
+			s.maintain()
 		}
+	}
+}
+
+// maintain is what the service does on every change and tick: resolve the seed, then repair `derived`.
+func (s *Service) maintain() {
+	s.resolve()
+	s.repairDerived()
+}
+
+// repairDerived writes a missing or stale `derived` block when a seed is in force (under the lock, and only if it
+// is still missing when the lock is held). Not for apps that only read (NoResolve).
+func (s *Service) repairDerived() {
+	if s.opts.NoResolve || s.store == nil || !s.store.derivedNeedsRepair() {
+		return
+	}
+	if written, err := s.store.Update(false, func(*Settings) bool { return false }); err == nil && written {
+		s.refresh()
 	}
 }
 
