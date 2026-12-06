@@ -103,7 +103,7 @@ Each source writes `<key>.json` (mode `0600`; at most 64 KiB), replacing it atom
 - `contract`: always `goob.media-source`. Files in the folder with anything else are ignored.
 - `protocols`: every protocol version the source speaks (see "Versions").
 - `id`: the source id. Its key must be the descriptor's file name.
-- `name`: shown to the user in pickers ("Show music from: GoobMusic"); at most 100 bytes.
+- `name`: shown to the user in pickers ("Show music from: GoobMusic"); at most 100 bytes. A consumer may show it before any check has run (in a "needs updating" or "was updated while it was running" line), so until a connection has passed the checks it is only a label that a file in the folder claims, and is shown as plain text and nothing more.
 - `kind`: `library` (plays its own library: GoobMusic), `streaming` (a streaming service: Spotify), `system` (whatever else plays on the computer). Consumers may group or order by it; it grants nothing. An unknown kind is shown without a group.
 - `socket`: the socket's file name in the folder, always `<key>.sock`.
 - `pid`: for the user's information only (shown when a connection is refused). It is not a liveness check: process ids are reused.
@@ -164,7 +164,7 @@ The same model as GoobLink's private channel today (`PrivateChannel.swift` in Go
 **After an update, restart.** macOS checks a running process against its program's file on disk. When that file is replaced while the program runs (an update installed in place, or a development rebuild), the running process no longer matches it and every peer refuses it (seen with the test source after a rebuild). So:
 
 - A Goob app that installs an update of itself relaunches straight away; a developer restarts what they rebuilt.
-- A side whose check 2 fails, but whose peer's file on disk is signed with an identifier on its allowlist and its own Team ID (read with `SecCodeCopyStaticCode` and `SecCodeCopySigningInformation`), still refuses the connection, and reports it as "<Name> was updated while it was running; quit and reopen it" rather than as an unknown program.
+- A side whose check 2 fails, but whose peer's file on disk is signed with an identifier on its allowlist and its own Team ID (read with `SecCodeCopyStaticCode` and `SecCodeCopySigningInformation`), still refuses the connection, and reports it as "<Name> was updated while it was running; quit and reopen it" rather than as an unknown program. A consumer has the source's name from its descriptor; a source refuses before `hello`, so it has no name for the consumer and uses the name it keeps beside each identifier on its allowlist.
 
 On Linux and Windows there is no equivalent of check 2 that works for unsigned personal builds, so check 1 is the defence there, unsigned builds connect normally, and a source id is taken at its word (see "What this does not protect against").
 
@@ -408,7 +408,7 @@ Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the
 | `seek` | `seek` | `position` (s) | Clamped to the track. |
 | `getState` | | | Reply: a full `state` message with `re` set. |
 | `getQueue` | `queue` | `offset`, `limit` (at most 200) | Reply: a `queue` message with `re` set, holding that slice of the whole queue (fewer items at the end). |
-| `playQueueItem` | `queue` | `index`, `itemId`, `revision` | Plays the item at `index` in the whole queue. `itemId` must be the item's id there and `revision` the queue revision the consumer saw; if the queue has changed so that `index` no longer holds `itemId`, the source replies `stale` and does nothing, and the consumer refreshes. |
+| `playQueueItem` | `queue` | `index`, `itemId` | Plays the item at `index` in the whole queue. `itemId` must be the id of the item the consumer saw there; if `index` no longer holds that id (the queue changed meanwhile), the source replies `stale` and does nothing, and the consumer refreshes. The id is the whole test: a queue that changed elsewhere but still has that item at that place is not stale. |
 | `setShuffle` | `shuffle` | `on` (bool) | |
 | `setRepeat` | `repeat` | `mode` (`off`, `all`, `one`) | |
 | `setVolume` | `volume` | `volume` (0–1) | |
@@ -480,9 +480,16 @@ After `ok` the consumer pauses the old player. The order matters: the music neve
 
 ## What has been tried
 
-On macOS 27.2.1, by GoobBar's host (consumer) and `GoobTestSource` (source), both Swift, signed with an Apple Development certificate, hardened runtime, not sandboxed: the App Group container through `containerURL` (and `mkdir` of the container being refused), the folder checks, the lock, socket and descriptor, a source quitting and coming back, checks 1 and 2 in both directions (including a same-team program posing as the test source, refused), a peer rebuilt while running being refused, `hello`/`welcome`/`subscribe`, the `state` and `lyrics` events with word timings, `play`, `pause`, `seek`, `next`, `previous` and `getArtwork`.
+On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a probe consumer, all Swift, signed with an Apple Development certificate, hardened runtime, not sandboxed:
 
-Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Linux or Windows; the hashed file names, `protocols` in the descriptor and check 3 (GoobBar was built against an earlier text); the `queue` topic as a consumer uses it, `getQueue` and `playQueueItem` (the test source answers them, but no consumer has used them); `playItems` and hand-over; `shuffle`, `repeat`, `volume` and `rate`; the restart message; two consumers on one source at once.
+- the App Group container through `containerURL` (and `mkdir` of the container being refused), the folder checks, the lock, and the socket and descriptor under hashed names with `protocols` lists;
+- a descriptor under another name, and one with no shared version, being left alone (the second listed as needing an update);
+- a source quitting and coming back; checks 1 and 2 in both directions, including a same-team program posing as the test source; a peer changed on disk while running being refused with the restart message, both ways;
+- `hello` refused for a missing `protocols` or `consumer` and for a `consumer.id` that isn't the checked identifier; a `protocol` refusal not retried until the descriptor changes; a `welcome` naming another id than the descriptor being refused;
+- `subscribe`, the `state` and `lyrics` events with word timings, `play`, `pause`, `seek`, `next`, `previous`, `getArtwork`, `getState` after a clock jump, and a silent source dropped after a failed `ping`;
+- on the source side only (asked by the probe, not used by a real consumer): the `queue` window, `getQueue` paging, `playQueueItem` with `stale`, and `playItems` with its reply.
+
+Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Linux or Windows; the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
 
 ## Later phases
 
