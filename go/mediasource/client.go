@@ -71,8 +71,11 @@ type Client struct {
 }
 
 // Dial connects to the source id in folder as consumer me: checks 1 and 2 (with checker, against allowed
-// signing identifiers), hello, and check 3 on the welcome.
+// signing identifiers; none given means id itself), hello, and check 3 on the welcome.
 func Dial(ctx context.Context, folder, id string, checker Checker, allowed []string, me ConsumerInfo) (*Client, *Welcome, error) {
+	if len(allowed) == 0 {
+		allowed = []string{id}
+	}
 	if err := checker.Ready(); err != nil {
 		return nil, nil, err
 	}
