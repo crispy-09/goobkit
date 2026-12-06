@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "seed": "{{colors.source_color.default.hex}}",
+  "light": {
+    "accent": "{{colors.primary.light.hex}}",
+    "accent-text": "{{colors.primary.light.hex}}",
+    "bg": "{{colors.surface.light.hex}}",
+    "surface": "{{colors.surface_container_low.light.hex}}",
+    "raised": "{{colors.surface_container_lowest.light.hex}}",
+    "separator": "{{colors.outline_variant.light.hex}}",
+    "fill": "{{colors.surface_container_highest.light.hex}}",
+    "field": "{{colors.surface_container_lowest.light.hex}}"
+  },
+  "dark": {
+    "accent-text": "{{colors.primary.dark.hex}}",
+    "bg": "{{colors.surface.dark.hex}}",
+    "surface": "{{colors.surface_container.dark.hex}}",
+    "raised": "{{colors.surface_container_high.dark.hex}}",
+    "separator": "{{colors.outline_variant.dark.hex}}",
+    "fill": "{{colors.surface_container_highest.dark.hex}}",
+    "field": "{{colors.surface_container_high.dark.hex}}"
+  }
+}

@@ -63,7 +63,7 @@ Colour values are `#` and six hexadecimal digits, either case; readers lower-cas
 | `wallpaper` | the main colour of the desktop picture: the picture scaled down to at most 128 px, quantised, and scored the way Material's colour utilities do (`QuantizerCelebi` + `Score`, with Material's own fallback replaced by the next row) | the system accent colour, found and written the same way; and if that can't be read either, the app's own accent |
 | `system` | the operating system's accent colour | the app's own accent |
 | `custom` | `custom` | the app's own accent |
-| `external` | the palette in `external.json` (below) | `seed` from `external.json`, else as `wallpaper` |
+| `external` | the palette in `external.json` (below), and its `seed` for anything it doesn't set | the app's own accent |
 | `app` | none: each app keeps its own accent and the backgrounds are not tinted (the look before this contract) | – |
 
 **The default is `wallpaper`**: with no file at all, every app takes its colour from the desktop picture.
@@ -123,7 +123,7 @@ Written by another tool, normally [matugen](https://github.com/InioX/matugen) fr
 
 - `seed` is required; `light` and `dark` are optional. Their keys are GoobKit token names (without `--`), and only these are taken: `accent`, `accent-text`, `bg`, `surface`, `raised`, `separator`, `fill`, `field`. Unknown keys are ignored. A missing role comes from the seed, as for any other source.
 - **Roles are used as given, with one guard:** a role that would break GoobKit's contrast minimums (README, "Contrast") against the colours it is drawn with is replaced by the one made from the seed. So a palette can restyle every Goob app but can't make text unreadable.
-- The same reading rules apply (missing, broken, newer `version`: then the seed, or failing that the `wallpaper` source's colour).
+- The same reading rules apply: a missing, broken or newer `external.json`, or one without a `seed`, is ignored, and each app keeps its own accent until a usable one is written.
 - It is a separate file, not fields in `theme.json`, so that a tool that knows nothing of the lock, the other fields or atomic writes (matugen writes in place) can't clobber the user's other choices.
 
 ## From seed to colours
