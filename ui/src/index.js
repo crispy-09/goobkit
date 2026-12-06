@@ -32,3 +32,10 @@ export { listNav } from './lib/listnav.js'
 export { pushLayer, onEscape } from './lib/layers.js'
 export { setTheme, setAccent, isDark, themes, accents } from './lib/theme.js'
 export { formatTime, formatShortcut } from './lib/format.js'
+
+// Suite theme (contracts/theme.md)
+export { default as AppearancePane } from './components/AppearancePane.svelte'
+export { paletteFromSeed, mergeExternal, applyPalette, themeCSS, roles as paletteRoles } from './lib/palette.js'
+export { seedFromImage, seedFromPixels } from './lib/seed.js'
+export { suiteTheme, followSuiteTheme, setSuiteTheme, setLocalSeed, applyTheme, colourSources, presetColours } from './lib/suitetheme.svelte.js'
+export { contrast } from './lib/contrast.js'
