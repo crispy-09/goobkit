@@ -34,10 +34,6 @@ type Checker interface {
 // the allowlist and this program's own Team ID.
 func SystemChecker() Checker { return systemChecker{} }
 
-// SameUserOnly checks only that the peer is the same user (check 1). It is for tests and development tools that
-// run unsigned; a shipped program uses SystemChecker.
-func SameUserOnly() Checker { return sameUser{} }
-
 type sameUser struct{}
 
 func (sameUser) Ready() error { return nil }

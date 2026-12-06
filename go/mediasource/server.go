@@ -8,8 +8,10 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"runtime"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -98,6 +100,12 @@ type Source struct {
 	ln      *net.UnixListener
 	caps    map[string]bool
 
+	ctx         context.Context // cancelled by Close: every handler call's context derives from it
+	cancel      context.CancelFunc
+	inflight    sync.WaitGroup // handler calls in progress; Close waits for them
+	live        atomic.Int32   // connections open, checked or not (at most MaxConnections)
+	helloWithin time.Duration
+
 	mu        sync.Mutex
 	closed    bool
 	conns     map[*conn]bool
@@ -132,11 +140,14 @@ func Serve(cfg Config) (*Source, error) {
 	if err := cfg.Checker.Ready(); err != nil {
 		return nil, err
 	}
-	// A source serves only ids that fit its signing identifier (check 3 as the source sees it).
-	if _, ok := cfg.Checker.(systemChecker); ok {
-		if ident, team := OwnIdentity(); team != "" && !Fits(cfg.ID, ident) {
+	// A source serves only ids that fit its signing identifier (check 3 as the source sees it), whatever checker
+	// it was given. On macOS a program without a signing identity doesn't serve at all (goobdev builds aside).
+	if ident, team := OwnIdentity(); team != "" {
+		if !Fits(cfg.ID, ident) {
 			return nil, fmt.Errorf("this program is signed as %s and can't serve %s", ident, cfg.ID)
 		}
+	} else if runtime.GOOS == "darwin" && !devTrust {
+		return nil, ErrNotSigned
 	}
 	if cfg.Folder == "" {
 		f, err := RuntimeFolder()
@@ -174,6 +185,8 @@ func Serve(cfg Config) (*Source, error) {
 		return nil, err
 	}
 	s := &Source{cfg: cfg, files: fl, release: release, ln: ln, conns: map[*conn]bool{}, caps: map[string]bool{}}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
+	s.helloWithin = helloWithin
 	for _, c := range cfg.Capabilities {
 		s.caps[c] = true
 	}
@@ -211,7 +224,20 @@ func (s *Source) Folder() string { return s.cfg.Folder }
 // SocketPath is the source's socket.
 func (s *Source) SocketPath() string { return s.files.sock }
 
-// Close stops serving: the descriptor goes first, then the socket, then the lock; every consumer is disconnected.
+// enter starts a handler call; false once the source is closing. Each true is matched by s.inflight.Done().
+func (s *Source) enter() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.inflight.Add(1)
+	return true
+}
+
+// Close stops serving: the descriptor goes first, then the socket, then the lock; every consumer is disconnected,
+// and Close returns only when no handler call is running any more (their contexts are cancelled), so the owner can
+// shut down what the handler uses.
 func (s *Source) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -231,9 +257,11 @@ func (s *Source) Close() error {
 	s.ln.Close()
 	os.Remove(s.files.sock)
 	s.release()
+	s.cancel()
 	for _, c := range conns {
 		c.close("source quit")
 	}
+	s.inflight.Wait()
 	return nil
 }
 
@@ -252,7 +280,14 @@ func (s *Source) accept() {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
+		if s.live.Add(1) > MaxConnections {
+			s.live.Add(-1)
+			s.cfg.Logf("refused a connection: %d are open already", MaxConnections)
+			nc.Close()
+			continue
+		}
 		go func() {
+			defer s.live.Add(-1)
 			// checks 1 and 2, before a single message is read
 			peer, err := s.cfg.Checker.Check(nc, allowed)
 			if err != nil {

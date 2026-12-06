@@ -74,7 +74,12 @@ type Client struct {
 // signing identifiers; none given means id itself), hello, and check 3 on the welcome.
 func Dial(ctx context.Context, folder, id string, checker Checker, allowed []string, me ConsumerInfo) (*Client, *Welcome, error) {
 	if len(allowed) == 0 {
-		allowed = []string{id}
+		// the known sources (and in goobdev builds the development ones); a source signed as one of them, or below
+		// one ("dev.goob.music.x"), passes check 2, and check 3 then holds its welcome to that identifier
+		allowed = sortedKeys(KnownSources)
+		if devTrust {
+			allowed = append(allowed, sortedKeys(DevSources)...)
+		}
 	}
 	if err := checker.Ready(); err != nil {
 		return nil, nil, err

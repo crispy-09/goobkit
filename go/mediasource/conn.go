@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"net"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -57,14 +58,29 @@ func (c *conn) close(why string) {
 	c.closeOnce.Do(func() {
 		close(c.done)
 		c.nc.Close()
-		c.s.cfg.Logf("consumer %q disconnected: %s", c.consumer.Name, why)
+		c.s.mu.Lock()
+		name := c.consumer.Name
+		c.s.mu.Unlock()
+		c.s.cfg.Logf("consumer %q disconnected: %s", name, why)
 		c.s.drop(c)
 	})
 }
 
+// helloWithin is HelloWithin (a variable so tests can shorten it).
+var helloWithin = HelloWithin
+
 func (c *conn) run() {
 	go c.writer()
 	go c.commands()
+	hello := time.AfterFunc(c.s.helloWithin, func() {
+		c.s.mu.Lock()
+		greeted := c.greeted
+		c.s.mu.Unlock()
+		if !greeted {
+			c.close("sent no hello")
+		}
+	})
+	defer hello.Stop()
 	err := c.reader()
 	switch {
 	case errors.Is(err, errRefused):
@@ -290,12 +306,16 @@ var deadlineFor = func(typ string) time.Duration {
 
 // command queues cmd behind earlier commands and replies when it is done, or `busy` at the deadline.
 func (c *conn) command(id json.RawMessage, cmd Command) {
-	ctx, cancel := context.WithTimeout(context.Background(), deadlineFor(cmd.Type))
+	ctx, cancel := context.WithTimeout(c.s.ctx, deadlineFor(cmd.Type))
 	result := make(chan map[string]any, 1)
 	job := func() {
 		if ctx.Err() != nil {
 			return // it waited too long behind other commands; the consumer was told busy
 		}
+		if !c.s.enter() {
+			return
+		}
+		defer c.s.inflight.Done()
 		fields, err := c.s.cfg.Handler.Command(ctx, cmd)
 		result <- answer(id, fields, err)
 	}
@@ -354,10 +374,14 @@ func (c *conn) getArtwork(id json.RawMessage, m map[string]json.RawMessage) {
 	}
 	go func() {
 		defer func() { <-c.artwork }()
-		ctx, cancel := context.WithTimeout(context.Background(), deadlineFor("getArtwork"))
+		ctx, cancel := context.WithTimeout(c.s.ctx, deadlineFor("getArtwork"))
 		defer cancel()
 		result := make(chan map[string]any, 1)
+		if !c.s.enter() {
+			return
+		}
 		go func() {
+			defer c.s.inflight.Done()
 			a, err := c.s.cfg.Handler.Artwork(ctx, art, size)
 			switch {
 			case err != nil:
@@ -420,9 +444,14 @@ func (c *conn) hello(id json.RawMessage, m map[string]json.RawMessage) bool {
 		c.send(e)
 		return false
 	}
-	// on macOS consumer.id is verified: it must be the identifier the signature check found
-	if c.peer.Identifier != "" && *consumer.ID != c.peer.Identifier {
+	// consumer.id is verified wherever the system gives an identifier (macOS): it must fit the identifier the
+	// signature check found. On macOS a peer without one is only possible in goobdev builds.
+	if c.peer.Identifier != "" && !Fits(*consumer.ID, c.peer.Identifier) {
 		c.send(errReply(id, CodeDenied, "consumer.id isn't the identifier this program is signed with"))
+		return false
+	}
+	if c.peer.Identifier == "" && runtime.GOOS == "darwin" && !devTrust {
+		c.send(errReply(id, CodeDenied, "This program's signature couldn't be checked"))
 		return false
 	}
 	chosen := 0

@@ -48,8 +48,12 @@ const (
 
 // Limits from the contract.
 const (
-	MaxLine           = 1 << 20 // bytes per message line
-	MaxDescriptor     = 64 << 10
+	MaxLine       = 1 << 20 // bytes per message line
+	MaxDescriptor = 64 << 10
+	// MaxConnections is how many connections a source keeps open at once; more are closed at once.
+	MaxConnections = 16
+	// HelloWithin: a connection that hasn't sent hello by then is closed.
+	HelloWithin       = 5 * time.Second
 	MaxBehind         = 64  // messages a consumer may fall behind before it is disconnected
 	MaxQueueWindow    = 200 // items in a pushed queue window or a getQueue page
 	WindowBefore      = 50  // items before `current` in the pushed window

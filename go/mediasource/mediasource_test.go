@@ -1,3 +1,5 @@
+//go:build goobdev
+
 package mediasource
 
 import (

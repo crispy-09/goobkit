@@ -52,8 +52,15 @@ func (systemChecker) Check(c *net.UnixConn, allowed []string) (Peer, error) {
 				return
 			}
 		}
-		// Refused. If its file on disk is one of ours, it was replaced while it ran.
+		// A program signed with an identifier below an allowed one ("dev.goob.music.helper" under
+		// "dev.goob.music"): its identifier is read from its file, then its running code is checked against exactly
+		// that identifier and the team, so the decision rests on the running code as above.
 		st := peerStatic(fd)
+		if st.team == team && ValidID(st.id) && Fits(st.id, allowed...) && peerSatisfies(fd, Requirement(st.id, team)) {
+			peer.Identifier = st.id
+			return
+		}
+		// Refused. If its file on disk is one of ours, it was replaced while it ran.
 		if st.team == team && slices.Contains(allowed, st.id) {
 			refused = &Refused{Reason: "Was updated while it was running; quit and reopen it", UpdatedWhileRunning: st.id}
 			return
