@@ -1,0 +1,212 @@
+package mediasource
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Descriptor is a source's descriptor file.
+type Descriptor struct {
+	Contract  string `json:"contract"`
+	Protocols []int  `json:"protocols"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Socket    string `json:"socket"`
+	PID       int    `json:"pid"`
+}
+
+// ReadDescriptor reads and checks the descriptor of id in folder by the contract's rules (valid JSON, at most
+// 64 KiB, the contract, a valid id whose key is the file name, socket <key>.sock, a non-empty protocols list).
+func ReadDescriptor(folder, id string) (*Descriptor, error) {
+	fl := filesFor(folder, id)
+	fi, err := os.Lstat(fl.desc)
+	if err != nil {
+		return nil, err
+	}
+	if fi.Size() > MaxDescriptor || !fi.Mode().IsRegular() {
+		return nil, errors.New("descriptor too large or not a file")
+	}
+	data, err := os.ReadFile(fl.desc)
+	if err != nil {
+		return nil, err
+	}
+	var d Descriptor
+	if err := json.Unmarshal(data, &d); err != nil {
+		return nil, err
+	}
+	if d.Contract != Contract || !ValidID(d.ID) || d.ID != id || Key(d.ID) != fl.key || d.Socket != fl.sockNm || len(d.Protocols) == 0 {
+		return nil, errors.New("descriptor doesn't follow the contract")
+	}
+	return &d, nil
+}
+
+// Welcome is a source's welcome.
+type Welcome struct {
+	Protocol     int          `json:"protocol"`
+	Source       ConsumerInfo `json:"source"`
+	Kind         string       `json:"-"`
+	Capabilities []string     `json:"capabilities"`
+}
+
+// Client is a consumer's connection to one source. It is a small consumer for tests and tools; it doesn't
+// reconnect.
+type Client struct {
+	nc      *net.UnixConn
+	mu      sync.Mutex
+	next    int
+	waiting map[int]chan map[string]any
+	events  chan map[string]any
+	done    chan struct{}
+	err     error
+}
+
+// Dial connects to the source id in folder as consumer me: checks 1 and 2 (with checker, against allowed
+// signing identifiers), hello, and check 3 on the welcome.
+func Dial(ctx context.Context, folder, id string, checker Checker, allowed []string, me ConsumerInfo) (*Client, *Welcome, error) {
+	if err := checker.Ready(); err != nil {
+		return nil, nil, err
+	}
+	d, err := ReadDescriptor(folder, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !slices.ContainsFunc(d.Protocols, func(p int) bool { return slices.Contains(Protocols, p) }) {
+		return nil, nil, errors.New(d.Name + " speaks another version of the protocol")
+	}
+	var dl net.Dialer
+	raw, err := dl.DialContext(ctx, "unix", filepath.Join(folder, d.Socket))
+	if err != nil {
+		return nil, nil, err
+	}
+	nc := raw.(*net.UnixConn)
+	peer, err := checker.Check(nc, allowed)
+	if err != nil {
+		nc.Close()
+		return nil, nil, err
+	}
+	c := &Client{nc: nc, waiting: map[int]chan map[string]any{}, events: make(chan map[string]any, 256), done: make(chan struct{})}
+	go c.read()
+	r, err := c.Request(ctx, map[string]any{"type": "hello", "protocols": Protocols, "consumer": me})
+	if err != nil {
+		c.Close()
+		return nil, nil, err
+	}
+	if r["type"] != "welcome" {
+		c.Close()
+		return nil, nil, fmt.Errorf("refused: %v %v", r["code"], r["message"])
+	}
+	data, _ := json.Marshal(r)
+	var w Welcome
+	json.Unmarshal(data, &w)
+	if src, ok := r["source"].(map[string]any); ok {
+		w.Kind, _ = src["kind"].(string)
+	}
+	// check 3
+	if w.Source.ID != d.ID || (peer.Identifier != "" && !Fits(w.Source.ID, peer.Identifier)) {
+		c.Close()
+		return nil, nil, errors.New("doesn't match its signature")
+	}
+	if !slices.Contains(Protocols, w.Protocol) {
+		c.Close()
+		return nil, nil, errors.New("chose a protocol this consumer doesn't speak")
+	}
+	return c, &w, nil
+}
+
+func (c *Client) read() {
+	r := bufio.NewReaderSize(c.nc, 64<<10)
+	defer func() {
+		c.mu.Lock()
+		for id, ch := range c.waiting {
+			close(ch)
+			delete(c.waiting, id)
+		}
+		c.mu.Unlock()
+		close(c.events)
+		close(c.done)
+	}()
+	for {
+		line, err := readLine(r)
+		if err != nil {
+			c.err = err
+			return
+		}
+		var m map[string]any
+		if json.Unmarshal(line, &m) != nil {
+			c.err = errors.New("the source sent a line that isn't JSON")
+			c.nc.Close()
+			return
+		}
+		if re, ok := m["re"].(float64); ok {
+			c.mu.Lock()
+			ch := c.waiting[int(re)]
+			delete(c.waiting, int(re))
+			c.mu.Unlock()
+			if ch != nil {
+				ch <- m
+			}
+			continue
+		}
+		select {
+		case c.events <- m:
+		default: // a test that doesn't read its events drops them
+		}
+	}
+}
+
+// Request sends a request (an id is added) and waits for its reply.
+func (c *Client) Request(ctx context.Context, m map[string]any) (map[string]any, error) {
+	c.mu.Lock()
+	c.next++
+	id := c.next
+	ch := make(chan map[string]any, 1)
+	c.waiting[id] = ch
+	c.mu.Unlock()
+	body := map[string]any{}
+	for k, v := range m {
+		body[k] = v
+	}
+	body["id"] = id
+	data, _ := json.Marshal(body)
+	c.nc.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.nc.Write(append(data, '\n')); err != nil {
+		return nil, err
+	}
+	select {
+	case r, ok := <-ch:
+		if !ok {
+			return nil, errClosed
+		}
+		return r, nil
+	case <-ctx.Done():
+		c.mu.Lock()
+		delete(c.waiting, id)
+		c.mu.Unlock()
+		return nil, ctx.Err()
+	}
+}
+
+// WriteRaw sends a line as it is (tests of broken input).
+func (c *Client) WriteRaw(line []byte) error {
+	_, err := c.nc.Write(line)
+	return err
+}
+
+// Events are the pushed messages (state, queue, lyrics); closed when the connection ends.
+func (c *Client) Events() <-chan map[string]any { return c.events }
+
+// Done is closed when the connection has ended.
+func (c *Client) Done() <-chan struct{} { return c.done }
+
+// Close ends the connection.
+func (c *Client) Close() error { return c.nc.Close() }

@@ -1,0 +1,439 @@
+package mediasource
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"sort"
+	"sync"
+	"time"
+)
+
+// Handler carries out what consumers ask a source to do. Every method is called with a context that ends at the
+// contract's reply deadline (5 s; getArtwork 10 s; playItems 15 s): a handler that sees it ended must not carry the
+// command out afterwards (the consumer has already been told `busy`).
+type Handler interface {
+	// Command carries out a command (play, pause, togglePlay, next, previous, seek, setShuffle, setRepeat,
+	// setVolume, setRate, playQueueItem, playItems). The returned fields are added to the `ok` reply (playItems:
+	// PlayItemsReply). Return an *Error to choose the error code.
+	Command(ctx context.Context, c Command) (map[string]any, error)
+	// Artwork returns the artwork with the source's own id, scaled to fit maxSize (0: the source's choice) and
+	// MaxArtworkBytes.
+	Artwork(ctx context.Context, id string, maxSize int) (*Artwork, error)
+}
+
+// Command is a validated request from a consumer.
+type Command struct {
+	Type      string
+	Position  float64    // seek
+	On        bool       // setShuffle
+	Mode      string     // setRepeat: off, all, one
+	Volume    float64    // setVolume, 0 to 1
+	Rate      float64    // setRate
+	Index     int        // playQueueItem
+	ItemID    string     // playQueueItem
+	PlayItems *PlayItems // playItems
+	Consumer  ConsumerInfo
+}
+
+// PlayItem is one item of a playItems request. Only Title is sure to be set.
+type PlayItem struct {
+	ID       string            `json:"id,omitempty"`
+	Title    string            `json:"title"`
+	Artist   string            `json:"artist,omitempty"`
+	Album    string            `json:"album,omitempty"`
+	Duration *float64          `json:"duration,omitempty"`
+	External map[string]string `json:"external,omitempty"`
+}
+
+// PlayItems is a hand-over request. IDs may be used only when OwnIDs is true (`from` is this source's id).
+type PlayItems struct {
+	Items    []PlayItem
+	From     string
+	OwnIDs   bool
+	Start    int
+	Position float64
+	Paused   bool
+}
+
+// PlayItemsResult is what a playItems `ok` reply carries.
+type PlayItemsResult struct{ Found, Missing, Pending, Started int }
+
+// PlayItemsReply is the reply fields for a playItems result.
+func PlayItemsReply(r PlayItemsResult) map[string]any {
+	return map[string]any{"found": r.Found, "missing": r.Missing, "pending": r.Pending, "started": r.Started}
+}
+
+// ConsumerInfo is a connected consumer, as it named itself in `hello` (on macOS its id is verified).
+type ConsumerInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Config describes a source.
+type Config struct {
+	ID           string // the source id (must fit this program's signing identifier on macOS)
+	Name         string // shown in pickers, at most 100 bytes
+	Kind         string // library, streaming, system
+	Capabilities []string
+	Handler      Handler
+
+	Folder    string            // the runtime folder; "" finds it with RuntimeFolder
+	Checker   Checker           // nil: SystemChecker
+	Consumers map[string]string // allowlist, identifier → name; nil: KnownConsumers
+	// ConsumersChanged is called (on its own goroutine) when a consumer has said hello or gone.
+	ConsumersChanged func([]ConsumerInfo)
+	Logf             func(format string, args ...any)
+}
+
+// Source serves one source id. Its methods are safe from any goroutine.
+type Source struct {
+	cfg     Config
+	files   files
+	release func()
+	ln      *net.UnixListener
+	caps    map[string]bool
+
+	mu        sync.Mutex
+	closed    bool
+	conns     map[*conn]bool
+	state     State
+	haveState bool
+	queue     QueueSnapshot
+	lyrics    *Lyrics
+	stateSent time.Time
+	stateWait *time.Timer
+	notifyMu  sync.Mutex
+}
+
+// Serve starts a source: finds the runtime folder, takes the lock, clears its own leftovers, binds the socket, and
+// only then writes the descriptor. Close undoes it in the contract's order.
+func Serve(cfg Config) (*Source, error) {
+	if !ValidID(cfg.ID) {
+		return nil, fmt.Errorf("not a valid source id: %q", cfg.ID)
+	}
+	if cfg.Handler == nil {
+		return nil, errors.New("no handler")
+	}
+	if cfg.Checker == nil {
+		cfg.Checker = SystemChecker()
+	}
+	if cfg.Consumers == nil {
+		cfg.Consumers = KnownConsumers
+	}
+	if cfg.Logf == nil {
+		cfg.Logf = func(string, ...any) {}
+	}
+	cfg.Name = Cut(cfg.Name, capName)
+	if err := cfg.Checker.Ready(); err != nil {
+		return nil, err
+	}
+	// A source serves only ids that fit its signing identifier (check 3 as the source sees it).
+	if _, ok := cfg.Checker.(systemChecker); ok {
+		if ident, team := OwnIdentity(); team != "" && !Fits(cfg.ID, ident) {
+			return nil, fmt.Errorf("this program is signed as %s and can't serve %s", ident, cfg.ID)
+		}
+	}
+	if cfg.Folder == "" {
+		f, err := RuntimeFolder()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Folder = f
+	}
+	fl := filesFor(cfg.Folder, cfg.ID)
+	if !socketPathOK(fl.sock) {
+		return nil, ErrPathTooLong
+	}
+	release, err := lockFile(fl.lock)
+	if err != nil {
+		if errors.Is(err, ErrRunning) {
+			if other := descriptorID(fl.desc); other != "" && other != cfg.ID {
+				return nil, ErrIDClash{Other: other}
+			}
+		}
+		return nil, err
+	}
+	// With the lock, leftovers under this key are our own, from an earlier run.
+	os.Remove(fl.desc)
+	os.Remove(fl.sock)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: fl.sock, Net: "unix"})
+	if err != nil {
+		release()
+		return nil, err
+	}
+	ln.SetUnlinkOnClose(false)
+	if err := os.Chmod(fl.sock, 0o600); err != nil {
+		ln.Close()
+		os.Remove(fl.sock)
+		release()
+		return nil, err
+	}
+	s := &Source{cfg: cfg, files: fl, release: release, ln: ln, conns: map[*conn]bool{}, caps: map[string]bool{}}
+	for _, c := range cfg.Capabilities {
+		s.caps[c] = true
+	}
+	desc, _ := json.MarshalIndent(map[string]any{
+		"contract": Contract, "protocols": Protocols, "id": cfg.ID, "name": cfg.Name, "kind": cfg.Kind,
+		"socket": fl.sockNm, "pid": os.Getpid(),
+	}, "", "  ")
+	if err := writeAtomic(fl.tmp, fl.desc, desc); err != nil {
+		ln.Close()
+		os.Remove(fl.sock)
+		release()
+		return nil, err
+	}
+	go s.accept()
+	return s, nil
+}
+
+func descriptorID(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) > MaxDescriptor {
+		return ""
+	}
+	var d struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(data, &d) != nil {
+		return ""
+	}
+	return d.ID
+}
+
+// Folder is the runtime folder the source serves in.
+func (s *Source) Folder() string { return s.cfg.Folder }
+
+// SocketPath is the source's socket.
+func (s *Source) SocketPath() string { return s.files.sock }
+
+// Close stops serving: the descriptor goes first, then the socket, then the lock; every consumer is disconnected.
+func (s *Source) Close() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil
+	}
+	s.closed = true
+	conns := make([]*conn, 0, len(s.conns))
+	for c := range s.conns {
+		conns = append(conns, c)
+	}
+	if s.stateWait != nil {
+		s.stateWait.Stop()
+	}
+	s.mu.Unlock()
+	os.Remove(s.files.desc)
+	s.ln.Close()
+	os.Remove(s.files.sock)
+	s.release()
+	for _, c := range conns {
+		c.close("source quit")
+	}
+	return nil
+}
+
+func (s *Source) accept() {
+	allowed := sortedKeys(s.cfg.Consumers)
+	for {
+		nc, err := s.ln.AcceptUnix()
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				continue
+			}
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		go func() {
+			// checks 1 and 2, before a single message is read
+			peer, err := s.cfg.Checker.Check(nc, allowed)
+			if err != nil {
+				var r *Refused
+				if errors.As(err, &r) && r.UpdatedWhileRunning != "" {
+					s.cfg.Logf("refused %s: it was updated while it was running; quit and reopen it", s.cfg.Consumers[r.UpdatedWhileRunning])
+				} else {
+					s.cfg.Logf("refused a consumer: %v", err)
+				}
+				nc.Close()
+				return
+			}
+			c := newConn(s, nc, peer)
+			s.mu.Lock()
+			if s.closed {
+				s.mu.Unlock()
+				nc.Close()
+				return
+			}
+			s.conns[c] = true
+			s.mu.Unlock()
+			c.run()
+		}()
+	}
+}
+
+// Consumers lists the consumers that have said hello, sorted by name.
+func (s *Source) Consumers() []ConsumerInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.consumersLocked()
+}
+
+func (s *Source) consumersLocked() []ConsumerInfo {
+	var out []ConsumerInfo
+	for c := range s.conns {
+		if c.greeted {
+			out = append(out, c.consumer)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+func (s *Source) consumersChanged() {
+	if s.cfg.ConsumersChanged == nil {
+		return
+	}
+	go func() {
+		s.notifyMu.Lock() // one call at a time, each with the list as it is then
+		defer s.notifyMu.Unlock()
+		s.cfg.ConsumersChanged(s.Consumers())
+	}()
+}
+
+func (s *Source) drop(c *conn) {
+	s.mu.Lock()
+	was := s.conns[c] && c.greeted
+	delete(s.conns, c)
+	s.mu.Unlock()
+	if was {
+		s.consumersChanged()
+	}
+}
+
+// PublishState sets the state. It reaches consumers at once, or, when one was sent less than 100 ms ago, as the
+// latest value 100 ms after that one (the contract's coalescing). Publish on every change that matters, never to
+// tick the position.
+func (s *Source) PublishState(st State) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state = st
+	s.haveState = true
+	if s.closed || s.stateWait != nil {
+		return // a send is already scheduled; it will carry this value
+	}
+	wait := StateInterval - time.Since(s.stateSent)
+	if wait <= 0 {
+		s.broadcastStateLocked()
+		return
+	}
+	s.stateWait = time.AfterFunc(wait, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.stateWait = nil
+		if !s.closed {
+			s.broadcastStateLocked()
+		}
+	})
+}
+
+func (s *Source) currentStateLocked() State {
+	if !s.haveState {
+		return State{Playback: Stopped, Rate: 1, PositionAt: NowMs()}.clean(NowMs())
+	}
+	return s.state.clean(NowMs())
+}
+
+func (s *Source) stateEventLocked() map[string]any {
+	return withType("state", s.currentStateLocked())
+}
+
+func (s *Source) broadcastStateLocked() {
+	s.stateSent = time.Now()
+	msg := encode(s.stateEventLocked())
+	for c := range s.conns {
+		if c.subscribed("state") {
+			c.sendRaw(msg)
+		}
+	}
+}
+
+// PublishQueue sets the whole queue (in play order). Consumers subscribed to `queue` get the new window.
+func (s *Source) PublishQueue(q QueueSnapshot) {
+	items := make([]Track, len(q.Items))
+	for i, t := range q.Items {
+		items[i] = t.clean()
+	}
+	q.Items = items
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.queue = q
+	msg := encode(s.queue.windowEvent())
+	for c := range s.conns {
+		if c.subscribed("queue") {
+			c.sendRaw(msg)
+		}
+	}
+}
+
+// PublishLyrics sets the current track's lyrics (Lines empty when there are none). Send it on every track change
+// and when lyrics arrive late.
+func (s *Source) PublishLyrics(l Lyrics) {
+	cl := l.clean()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lyrics = &cl
+	msg := encode(cl.event())
+	for c := range s.conns {
+		if c.subscribed("lyrics") {
+			c.sendRaw(msg)
+		}
+	}
+}
+
+// topicEventLocked is the current value of a topic, or nil when there is nothing to send.
+func (s *Source) topicEventLocked(topic string) []byte {
+	switch topic {
+	case "state":
+		return encode(s.stateEventLocked())
+	case "queue":
+		return encode(s.queue.windowEvent())
+	case "lyrics":
+		if s.lyrics == nil {
+			return nil
+		}
+		return encode(s.lyrics.event())
+	}
+	return nil
+}
+
+// withType turns a struct into a message with `type` set.
+func withType(t string, v any) map[string]any {
+	data, _ := json.Marshal(v)
+	m := map[string]any{}
+	json.Unmarshal(data, &m)
+	m["type"] = t
+	return m
+}
+
+func encode(m map[string]any) []byte {
+	data, err := json.Marshal(m)
+	if err != nil {
+		data, _ = json.Marshal(map[string]any{"type": "error", "code": CodeInternal, "message": "Couldn't encode a message"})
+	}
+	return append(data, '\n')
+}
+
+var _ = fs.ErrNotExist
