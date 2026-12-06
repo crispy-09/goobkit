@@ -4,12 +4,15 @@
   import { Events, System } from '@wailsio/runtime'
   import House from '@lucide/svelte/icons/house'
   import Settings from '@lucide/svelte/icons/settings'
+  import Paintbrush from '@lucide/svelte/icons/paintbrush'
+  import { AppearancePane } from '@goobkit/ui'
   import Home from './panes/Home.svelte'
   import General from './panes/General.svelte'
 
   const panes = [
     { id: 'home', label: 'Home', icon: House, tint: 'blue', component: Home },
     { id: 'general', label: 'General', icon: Settings, tint: 'gray', component: General, settings: true },
+    { id: 'appearance', label: 'Appearance', icon: Paintbrush, tint: 'indigo', component: AppearancePane, settings: true },
   ]
   let current = $state('home')
   const pane = $derived(panes.find((p) => p.id === current) ?? panes[0])

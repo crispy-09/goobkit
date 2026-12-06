@@ -2,11 +2,9 @@
 // (settings.go: a JSON file in the user's config folder); every change is broadcast, so both windows stay in step.
 // Defaults live here: a key only reaches the file once the user changes it.
 import { Events } from '@wailsio/runtime'
-import { setTheme } from '@goobkit/ui'
 import { Settings } from '../../bindings/goobkit/template/index.js'
 
 export const defaults = {
-  theme: 'system', // system | light | dark
   tray: true, // show the menu bar / tray icon
 }
 
@@ -38,9 +36,3 @@ export const launchAtLogin = {
   set: (on) => Settings.SetLaunchAtLogin(on),
 }
 
-/** Keep the page's theme in step with the "theme" setting (in every window). */
-export function followThemeSetting() {
-  $effect.root(() => {
-    $effect(() => setTheme(settings.theme))
-  })
-}

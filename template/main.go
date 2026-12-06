@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 
+	"goobkit/theme"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -31,11 +33,21 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// The suite theme (GoobKit's contracts/theme.md): light or dark and the colour, shared by every Goob app. Every
+	// change to the shared file, from any app, reaches this app's windows as "goob:theme".
+	var app *application.App
+	suiteTheme := theme.NewService(theme.Options{OnChange: func(s theme.State) {
+		if app != nil {
+			app.Event.Emit("goob:theme", s)
+		}
+	}})
+	defer theme.Shutdown(suiteTheme)
+
 	var mainWindow *application.WebviewWindow
-	app := application.New(application.Options{
+	app = application.New(application.Options{
 		Name:        appName,
 		Description: "GoobKit app template",
-		Services:    []application.Service{application.NewService(settings)},
+		Services:    []application.Service{application.NewService(settings), application.NewService(suiteTheme)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		Mac: application.MacOptions{
 			// The app keeps running in the menu bar / tray when its window is closed.

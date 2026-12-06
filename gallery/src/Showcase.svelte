@@ -2,7 +2,7 @@
 <script>
   import {
     AppWindow, Sidebar, SidebarItem, ListRow, Button, IconButton, Switch, Picker, Segmented, Stepper, Slider,
-    TextField, SearchField, ProgressBar, Notice, SettingsPane, SettingsGroup, SettingsRow, Dialog, Menu, Transport,
+    TextField, SearchField, ProgressBar, Notice, SettingsPane, SettingsGroup, SettingsRow, Dialog, Menu, Transport, AppearancePane,
     toast, listNav,
   } from '@goobkit/ui'
   import Inbox from '@lucide/svelte/icons/inbox'
@@ -199,6 +199,12 @@
   </SettingsPane>
 </div>
 
+<!-- Appearance pane (the suite theme) -->
+<h3>Appearance pane</h3>
+<div class="frame settings appearance">
+  <AppearancePane />
+</div>
+
 <!-- Dialogs and menus -->
 <h3>Dialogs and menus</h3>
 <div class="line">
@@ -238,6 +244,7 @@
   .frame { border: 0.5px solid var(--separator); border-radius: var(--radius-xl); overflow: hidden; box-shadow: var(--shadow-md); }
   .frame :global(.gk-window) { height: 300px; }
   .frame.settings { height: 420px; }
+  .frame.appearance { height: 520px; }
   .frame.pad { padding: var(--space-6); background: var(--bg); margin-bottom: var(--space-4); }
   .rows { height: 100%; padding: var(--space-4); }
   .avatar {

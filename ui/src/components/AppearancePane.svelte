@@ -46,8 +46,8 @@
     else setSuiteTheme({ source: v })
   }
 
-  function pickCustom(hex) {
-    setSuiteTheme({ custom: hex.toLowerCase() })
+  function pickCustom(hex, settle = false) {
+    setSuiteTheme({ custom: hex.toLowerCase() }, { settle })
   }
 </script>
 
@@ -109,7 +109,7 @@
           {/each}
           <label class="swatch other" class:on={!presetColours.includes(current)} style="--c: {current}" use:tooltip={'Other colour'}>
             <Palette size={13} strokeWidth={2.25} aria-hidden="true" />
-            <input type="color" value={current} disabled={locked} aria-label="Other colour" oninput={(e) => pickCustom(e.currentTarget.value)} />
+            <input type="color" value={current} disabled={locked} aria-label="Other colour" oninput={(e) => pickCustom(e.currentTarget.value, true)} />
           </label>
         </div>
       </SettingsRow>

@@ -1,5 +1,5 @@
 <script>
-  import { SettingsPane, SettingsGroup, SettingsRow, Switch, Segmented, toast } from '@goobkit/ui'
+  import { SettingsPane, SettingsGroup, SettingsRow, Switch, toast } from '@goobkit/ui'
   import { System } from '@wailsio/runtime'
   import { settings, setSetting, launchAtLogin } from '../lib/settings.svelte.js'
 
@@ -18,16 +18,6 @@
 </script>
 
 <SettingsPane title="General">
-  <SettingsGroup title="Appearance">
-    <SettingsRow title="Theme">
-      <Segmented
-        value={settings.theme}
-        onchange={(v) => setSetting('theme', v)}
-        options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]}
-      />
-    </SettingsRow>
-  </SettingsGroup>
-
   <SettingsGroup
     title={mac ? 'Menu bar' : 'Tray'}
     footer="Without the icon, closing the window quits the app."

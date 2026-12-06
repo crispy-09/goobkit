@@ -82,9 +82,9 @@ let timer
 
 /**
  * Changes the suite theme: shown at once in this window, written to the shared file (every Goob app follows).
- * Quick runs of changes (dragging in the colour picker) are written once they settle.
+ * `settle: true` (dragging in the colour picker) writes once the changes have stopped for 150 ms.
  */
-export function setSuiteTheme(change) {
+export function setSuiteTheme(change, { settle = false } = {}) {
   if (suiteTheme.locked) return
   Object.assign(suiteTheme, change, { error: '' })
   if (change.source === 'custom' || ('custom' in change && suiteTheme.source === 'custom')) suiteTheme.seed = suiteTheme.custom
@@ -92,7 +92,7 @@ export function setSuiteTheme(change) {
   if (!backend?.set) return
   pending = { ...pending, ...change }
   clearTimeout(timer)
-  timer = setTimeout(flush, 'custom' in change ? 150 : 0)
+  timer = setTimeout(flush, settle ? 150 : 0)
 }
 
 function flush() {

@@ -2,7 +2,7 @@
 
 The shared design system for the Goob apps: one set of colours, type and components, and an app template, so every desktop app looks and behaves the same on macOS, Windows and Linux. It also holds the ecosystem's shared contracts.
 
-**Status:** first milestone steps 1, 2, 3 and 5 are done and were run on macOS. Step 4 (checking on Windows and Linux) hasn't been done: the Windows build compiles but hasn't been run, and Linux hasn't been built. Details under "What has been checked".
+**Status:** first milestone steps 1, 2, 3 and 5 are done and were run on macOS, and the suite theme (`contracts/theme.md`) is built and was run on macOS. Step 4 (checking on Windows and Linux) hasn't been done: the Windows build compiles but hasn't been run, and Linux hasn't been built. Details under "What has been checked".
 
 ![The gallery: every component, light and dark](docs/screenshots/gallery.png)
 
@@ -12,11 +12,14 @@ The shared design system for the Goob apps: one set of colours, type and compone
 
 | Folder | What it is |
 | --- | --- |
-| `ui/` | **`@goobkit/ui`**, the npm package: `tokens.css`, `base.css`, the Svelte 5 components, and small helpers (tooltips, Escape handling, list keys, theme). |
+| `ui/` | **`@goobkit/ui`**, the npm package: `tokens.css`, `base.css`, the Svelte 5 components, small helpers (tooltips, Escape handling, list keys, theme), and the suite theme's palette generator and Appearance pane. |
 | `gallery/` | A page showing every component in a light and a dark column, with an accent switcher. |
 | `template/` | The **app template**: a Wails v3 app with a sidebar, a settings pane, a tray icon and, on macOS, a menu bar panel drawn with the web UI. Its own [README](template/README.md) says how to start an app from it. |
-| `android/GoobTokens.kt` | The same tokens for the Android apps (Jetpack Compose). |
 | `contracts/media-source.md` | The **media source contract**: messages, fields, and how a source is found and trusted. |
+| `contracts/theme.md` | The **suite theme contract**: one shared settings file for light/dark and the colour of every Goob app. |
+| `go/mediasource/`, `go/theme/` | The Go helpers for the two contracts, each its own module. |
+| `contrib/matugen/` | A matugen template that writes the suite theme's `external.json`. |
+| `android/` | `GoobTokens.kt`, and how the phone apps follow the suite theme (`README.md`). |
 | `docs/screenshots/` | Screenshots of the gallery and the template, taken on macOS. |
 
 The root `package.json` makes `ui`, `gallery` and `template/frontend` one npm workspace: `npm install` once at the root.
@@ -33,7 +36,10 @@ cd template && wails3 build   # the template app (see template/README.md)
 - **Wails v3** (v3.1.0). v3 is stable now (3.0.0, then 3.1.0). The menu bar panel needs its NSPanel window class and tray-attached windows, which v2 doesn't have; v3 also has a tray API and launch at login built in. (v2 does have a single-instance lock, so that one isn't a reason.)
 - **An npm package**, `@goobkit/ui`. Each app depends on it with `"file:../GoobKit/ui"` (the apps sit next to GoobKit under `~/projects/goobeco/`), or later a git URL. It's the usual way to share Svelte components, and one version is fixed per app in its lockfile.
 - **Lucide** for icons (`@lucide/svelte`, ISC licence): line icons close in spirit to SF Symbols, a full Svelte 5 package, and only the icons an app imports are bundled. Sizes: 18 px in toolbars and rows, 14 to 15 px in fields and menus, stroke 2. Apps depend on `@lucide/svelte` themselves, at GoobKit's version.
-- **One palette, one accent per app.** Components read only `--accent`; an app picks its accent once with `setAccent('teal')`. GoobMessages stays blue and GoobLink teal; the others choose from the palette when they're built.
+- **One palette, one accent per app.** Components read only `--accent`; each app has its own accent (GoobMessages blue, GoobLink teal; the others choose when they're built), which it passes to `followSuiteTheme`. It is what the app shows when the user picks "Each app's own" colour, and when no colour can be found.
+- **One theme for the suite** (`contracts/theme.md`): a small shared file holds light/dark, the colour source and one seed colour; every app derives its colours from the seed with GoobKit's `paletteFromSeed`. The default source is the desktop picture.
+- **Material's HCT, vendored.** The palette uses Material Color Utilities' HCT colour space and, for pictures, its quantise and score. The needed files are copied into `ui/src/lib/mcu/` (Apache-2.0) rather than depended on, so an app linking `@goobkit/ui` with `file:` needs nothing more, with one change: the k-means step uses a fixed-seed generator so a picture always gives the same seed. What it adds to an app's bundle (minified): about 25 KB (10 KB gzipped) for the palette, 40 KB (14 KB gzipped) with `seedFromImage`. The Go module has a port of the same quantise and score for wallpapers.
+- **Picture → seed in both places.** Wallpapers in Go (`go/theme`), because a Go process resolves them for every app and macOS decodes HEIC there through ImageIO. Album artwork in the web view (`seedFromImage` in `@goobkit/ui`), because the artwork is already loaded there; `theme.SeedFromImage` is there for a Go backend that has the bytes anyway. Both run the same steps.
 
 ## Tokens
 
@@ -41,6 +47,7 @@ cd template && wails3 build   # the template app (see template/README.md)
 
 - **Theme:** `<html data-theme="light|dark">`, or no attribute to follow the system. Part of a page can be themed with `class="gk-theme-light"` / `gk-theme-dark` (the gallery's columns). Floating things opened from inside such a part (menus, tooltips) keep its theme.
 - **Accent:** `<html data-accent="blue|teal|green|indigo|purple|pink|orange">`, default blue.
+- **Suite theme:** `applyPalette` puts a generated palette over these (a `<style id="gk-palette">` and `data-gk-palette` on `<html>`), for both themes and the scoped `gk-theme-*` parts; see "Suite theme".
 - **Reduced motion:** all durations go to 0.
 
 Changes from GoobMessages' stylesheet. The apps adopt the new names when they move to GoobKit, including GoobMessages' matugen `theme.css` template. Renamed:
@@ -76,6 +83,7 @@ Added: `--raised` (menus, dialogs, groups), `--pressed`, `--error-bg` / `--on-er
 - A switch's track, on (the accent) or off (`--switch-off`), and a slider's fill: at least **3:1** against every background.
 - Not held for the pressed overlay on accent text (a press lasts a moment); not checked for disabled controls, which WCAG exempts.
 - `--text-3` is only for resting icons and disabled text, never for text that must be read.
+- **Generated palettes** (the suite theme) are held to the same rules, plus text on the info notice (4.5:1) and the accent icon of a pressed round button (3:1). `npm test` checks 686 seeds (every 5° of hue at four chromas and three tones, and 26 awkward ones: pure yellow, cyan, magenta, red, green, blue; greys including macOS Graphite; black and near-black; white and near-white; brown, muted gold), each in light and dark, tinted and not: about 37 pairs per palette, roughly 100,000 in all, every one passing, with no seed falling back to the fixed blue. The main pairs are also checked a second time by code written separately from the generator.
 
 **Android:** `android/GoobTokens.kt` holds the same colours, spacing, radii, type scale and durations as Compose values, plus a `GoobTheme(accent) { … }` that also fills a Material 3 colour scheme. `npm test` checks that every colour in it matches `tokens.css`. **The Kotlin file hasn't been compiled**: there is no Android toolchain on this Mac.
 
@@ -104,7 +112,7 @@ All in `ui/src/components/`, exported from `@goobkit/ui`:
 | `Menu` | Context menus and pop-up lists: icons, shortcuts (shown as ⌘ on the Mac, Ctrl elsewhere), check marks, separators, danger items. |
 | `Transport` | Media transport: artwork, title, artist, previous / play-pause / next, seek bar with times; compact one-row form. Buttons follow the media source contract's `can` flags. |
 
-Helpers: `tooltip` (action), `listNav` (arrow keys in a list), `onEscape` / `pushLayer` (Escape order), `setTheme`, `setAccent`, `formatTime`, `formatShortcut`.
+Helpers: `tooltip` (action), `listNav` (arrow keys in a list), `onEscape` / `pushLayer` (Escape order), `setTheme`, `setAccent`, `formatTime`, `formatShortcut`, `contrast`. Suite theme: `followSuiteTheme`, `suiteTheme`, `setSuiteTheme`, `applyTheme`, `paletteFromSeed`, `mergeExternal`, `applyPalette`, `themeCSS`, `seedFromImage`, `seedFromPixels`, `setLocalSeed`, and the `AppearancePane` component.
 
 ### Keyboard and accessibility minimums
 
@@ -148,6 +156,10 @@ GoobBar has its own Swift implementation of the consumer side and a test source 
 - **`go/theme`** (Go module `goobkit/theme`): the folder per system, load with the reading rules, locked atomic save, watching, and finding the seed from the wallpaper or the system accent. Its `Service` is bound to the frontend by Wails as it is.
 - **`@goobkit/ui`**: `paletteFromSeed` (seed → accent, accent text and faint background tint for light and dark, in Material's HCT space, contrast-checked), `applyTheme` / `applyPalette` (with a short cross-fade), `seedFromImage` (album artwork → seed, in the web view), `followSuiteTheme` (one call: load, apply, follow changes) and the **`AppearancePane`** settings component.
 - **`contrib/matugen/`**: a matugen template that writes `external.json`.
+
+How a seed becomes colours: the accent keeps the seed's hue and chroma at the tone (HCT tone is CIE L*) where white text on it reaches 4.5:1 and it stands 3:1 off the backgrounds, as close to the seed's own lightness as that allows (in dark mode that band is narrow, about tone 49 to 50). Accent text is found the same way against every background and its hover shade, held to chroma 48 in dark mode so it doesn't glare. With the tint on, the neutral backgrounds keep their lightness and take the seed's hue at chroma 4 at most (less for a dull seed), and the light window background moves just off white; a tint that would cost any text pair its contrast is halved, then dropped. A grey seed gives a grey accent and no tint. Text colours, danger, success, notices and the named palette never change.
+
+![The Appearance pane in the template, colour from one picked colour](docs/screenshots/appearance-pane.png)
 
 ### Adopting the suite theme
 
@@ -219,6 +231,16 @@ On **macOS 27.2 (Apple Silicon)**:
 - Starting a new app from the template was done from a clean copy in a scratch folder, built, and its window opened (see the template README).
 - The template was built, packaged as `.app` and run, and driven with real clicks and key presses. The full list is in [template/README.md](template/README.md#checked-so-far).
 
+**Suite theme** (macOS 27.2, Apple Silicon):
+
+- `npm test`: the palette sweep above, the generator's starting colours equal to `tokens.css`, hue kept, grey seeds, `mergeExternal`'s guard, `themeCSS`, `seedFromPixels`.
+- `go test -race ./...` in `go/theme`: the reading rules (missing, broken, newer, field by field), unknown fields kept, no-change writes skipped, a resolver leaving a broken file alone, two processes each adding one to a counter in the file 100 times under the lock (200 at the end), two services in one folder following each other (custom, back to wallpaper without decoding again, a new wallpaper, accent fallback, no seed, system, external with a broken role), four resolvers at once writing once, and the Go quantise+score against the vendored JS on 44 generated pictures (identical seeds; the full quantiser output also identical, and on 300 random pictures in a one-off check).
+- **Two programs, one folder, live:** the template app (a scratch copy with timing lines added, not committed) and `goobtheme watch`, both with `GOOB_CONFIG_DIR` set to a scratch folder. At start the app found the seed of this Mac's real wallpaper (read, not changed) and wrote it; the watcher saw the file 16 ms later. Ten colour changes made with `goobtheme set` showed in the app's window (second animation frame after the change, measured in the page) **37 to 52 ms** after the command started, median about 42 ms; the 0.4 s cross-fade then runs. A click on a colour swatch in the app reached the watcher about 330 ms after the click tool started, of which about 120 ms is the tool's own pauses and 150 ms the write delay swatches had then (now only colour-picker drags wait). Clicking Appearance in the sidebar, the pane, the swatches and the switch were checked in screenshots, in dark mode.
+- **Inputs on this Mac (read only):** accent Graphite (`#8c8c8c`, matching `NSColor.controlAccentColor`), wallpaper path from `NSWorkspace`, its seed through ImageIO in 35 ms. A copy of `goobtheme` signed with the team's Apple Development certificate and the App Group entitlement found `config/` in the container; an unsigned build uses `~/Library/Application Support/Goob/config/`.
+- **Size:** the gallery's script went from 115 KB to 155 KB (minified, before gzip) with the palette, `seedFromImage` and the Appearance pane.
+- **matugen:** not installed here, so not run; the template's mapping was checked with Material Color Utilities' tonal-spot scheme (`contrib/matugen/README.md`).
+- **Not checked:** the Appearance pane in light mode in the app (only its preview, which draws both); the gallery's new section rendered on screen (built only); the menu bar panel following a change (it gets the event; it was hidden); two copies of the *app* (the template is single-instance, so the second program was the watcher); the Picker in the pane opened with a real click; the cross-fade by eye. **Windows and Linux: `go/theme` and the template's Go code build for both (`GOOS=windows`, `GOOS=linux` for the module), nothing has been run.**
+
 **Not checked:**
 
 - **Windows:** the template's Go code cross-compiles; nothing has been run.
@@ -235,7 +257,14 @@ On **macOS 27.2 (Apple Silicon)**:
 - **`color-mix()`** is used for hover and tint shades. That needs Safari 16.2, WebView2 111 or WebKitGTK 2.40, or newer.
 - **Open at login on macOS** loses `--hidden` for a bundled app (SMAppService can't pass arguments), so the app opens with its window at login. See the template README.
 
+- **A window that is hidden or fully covered doesn't redraw** (WebKit pauses its frames), so a theme change reaches it at once but shows, with its fade, when the window is seen again. Nothing is lost.
+- **External palettes are written in place by matugen**, not atomically; a reader that catches it half-written treats it as broken and reads it again on the next change event.
+- **Unsigned macOS builds** use `~/Library/Application Support/Goob/config/` rather than the App Group container, so they don't share a theme with signed builds.
+- **JS and Go seeds can differ in the last bit of a float** between platforms (V8's maths differs per system). For a picture that would only change the seed when two colours tie to one bit; it never happened in 344 test pictures. Wallpapers are always resolved in Go, so apps never disagree on them.
+
 ## Open questions
+
+- **Suite theme, to confirm:** (1) `external.json` is a file of its own rather than fields in `theme.json`, so matugen can't overwrite the user's other choices; (2) when `external.json` is missing, apps keep their own accents rather than falling back to the wallpaper; (3) the tint is on by default, with its own switch; (4) light/dark is also suite-wide (the template lost its own Theme setting); (5) unsigned macOS builds share a separate fallback folder; (6) the dark accent sits in a narrow lightness band (white text 4.5:1 and 3:1 off the dark backgrounds), so dark-mode accents all look similarly bright.
 
 - **Signing:** the media source contract's macOS checks and its runtime folder need the apps signed by one team. An Apple Development certificate of that team works on the developer's own Mac (GoobBar runs that way); a Developer ID build hasn't been tried. Ad hoc builds don't connect to each other.
 - **Publishing `@goobkit/ui`:** `file:` paths work while every repo is local. Once they have remotes, use a git dependency or a private registry.

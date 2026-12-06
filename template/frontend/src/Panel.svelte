@@ -13,7 +13,7 @@
 
   const places = [
     { id: 'home', title: 'Home', subtitle: 'Open the window', icon: House },
-    { id: 'general', title: 'General', subtitle: 'Theme, menu bar, startup', icon: Settings },
+    { id: 'general', title: 'General', subtitle: 'Menu bar, startup', icon: Settings },
   ]
 
   let search = $state(null)
