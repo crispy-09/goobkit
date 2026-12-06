@@ -156,7 +156,7 @@ The same model as GoobLink's private channel today (`PrivateChannel.swift` in Go
   | List | Held by | Identifiers |
   | --- | --- | --- |
   | Sources | consumers | `dev.goob.music` (GoobMusic); `dev.goob.testsource` in development builds only; the Spotify and system sources' identifiers are fixed when those are written |
-  | Consumers | sources | `dev.goob.bar` (GoobBar's host), `dev.gooblink.mac` (GoobLink on the Mac) |
+  | Consumers | sources | `dev.goob.bar` (GoobBar's host), `dev.goob.link` (GoobLink), `dev.gooblink.mac` (the earlier GoobLink for the Mac, while it is still in use) |
 
   The consumer is the program that holds the connection. In GoobBar that is the host, which carries what sources say to its media plugin; the plugin (`dev.goob.bar.media`) never connects to a source.
 - **Both directions.** A consumer checks the source it connected to (something could have put its own socket in a source's place), and a source checks each consumer as soon as it accepts the connection, before reading a single message (so before `hello`).
@@ -241,7 +241,7 @@ Consumer, first message on the connection:
 ```
 
 - `protocols`: see "Versions".
-- `consumer.id`: the consumer's identifier, in the source id format. On macOS it is the consumer's signing identifier (`dev.goob.bar`, `dev.gooblink.mac`); on Linux and Windows the same string by convention.
+- `consumer.id`: the consumer's identifier, in the source id format. On macOS it is the consumer's signing identifier (`dev.goob.bar`, `dev.goob.link`); on Linux and Windows the same string by convention.
 - `consumer.name`: shown to the user (at most 100 bytes): a source may list who is connected ("Shown in: GoobBar, GoobLink").
 
 **What a source may rely on.** On macOS, check 2 has already told the source which allowlisted program is at the other end. A source replies `denied` and closes the connection if `consumer.id` isn't that identifier, so on macOS `consumer.id` is verified. On Linux and Windows it is the consumer's own claim, good for display and logs only. Either way a source treats every accepted consumer the same: the identity never changes what a consumer may do.
@@ -534,6 +534,6 @@ The contract has only been run with development builds. When the apps are packag
 ## Open points
 
 - **The Windows peer check:** the `SIO_AF_UNIX_GETPEERPID` route above is written from the SDK header and other projects' code; it hasn't been run.
-- **Identifiers still to fix:** the Spotify and system sources' signing identifiers and source ids, when they are written; and whether the new GoobLink keeps `dev.gooblink.mac` (today's identifier) on the Mac.
+- **Identifiers still to fix:** the Spotify and system sources' signing identifiers and source ids, when they are written.
 - **Phone side:** GoobLink carries a source's state to the phone over its own link. That link isn't this socket, so how GoobLink maps these messages onto it is part of GoobLink's plan.
 - **Several consumers commanding one source** (the Touch Bar and the phone both pressing pause) need no locking: commands are applied in the order they arrive, and every consumer sees the resulting `state`.

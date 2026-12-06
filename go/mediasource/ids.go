@@ -47,6 +47,7 @@ var DevSources = map[string]string{
 // source refuses before `hello`, so it has no name from the consumer itself).
 var KnownConsumers = map[string]string{
 	"dev.goob.bar":     "GoobBar",
+	"dev.goob.link":    "GoobLink",
 	"dev.gooblink.mac": "GoobLink",
 }
 
