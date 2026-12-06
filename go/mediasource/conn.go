@@ -627,6 +627,13 @@ func parseCommand(typ string, m map[string]json.RawMessage) (Command, []string, 
 	case "clearQueue":
 		return cmd, []string{CapQueueEdit, CapQueue}, nil
 	case "show":
+		if _, has := m["toggle"]; has {
+			b, ok := boolean(m, "toggle")
+			if !ok {
+				return bad("toggle is true or false")
+			}
+			cmd.Toggle = b
+		}
 		return cmd, []string{CapShow}, nil
 	case "playItems":
 		p, err := parsePlayItems(m)

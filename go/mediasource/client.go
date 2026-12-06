@@ -314,6 +314,12 @@ func (c *Client) Show(ctx context.Context) error {
 	return c.do(ctx, map[string]any{"type": "show"})
 }
 
+// ToggleShow asks the source to bring its window to the front, or to hide it when it is already in front
+// (`show` with `toggle`). Only on the user's action. A source from before `toggle` shows the window either way.
+func (c *Client) ToggleShow(ctx context.Context) error {
+	return c.do(ctx, map[string]any{"type": "show", "toggle": true})
+}
+
 // do sends a request and turns an error reply into an *Error (check Code against the Code constants).
 func (c *Client) do(ctx context.Context, m map[string]any) error {
 	r, err := c.Request(ctx, m)

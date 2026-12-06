@@ -45,6 +45,7 @@ type Command struct {
 	To        int        // moveQueueItem: the index the item ends up at
 	Liked     bool       // setLiked
 	TrackID   string     // setLiked: "" when the consumer named no track
+	Toggle    bool       // show: hide the window instead when it is already in front
 	PlayItems *PlayItems // playItems
 	Consumer  ConsumerInfo
 }

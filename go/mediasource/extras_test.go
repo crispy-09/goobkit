@@ -195,8 +195,21 @@ func TestShow(t *testing.T) {
 	if err := c.Show(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.got(); len(got) != 1 || got[0].Type != "show" {
+	if got := h.got(); len(got) != 1 || got[0].Type != "show" || got[0].Toggle {
 		t.Errorf("handler saw %+v", got)
+	}
+	// toggle: passed on; anything but a bool is invalid and doesn't reach the handler
+	if err := c.ToggleShow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.got(); len(got) != 2 || got[1].Type != "show" || !got[1].Toggle {
+		t.Errorf("handler saw %+v", got)
+	}
+	if r := req(t, c, map[string]any{"type": "show", "toggle": "yes"}); code(r) != CodeInvalid {
+		t.Errorf("toggle \"yes\": %v", r)
+	}
+	if len(h.got()) != 2 {
+		t.Errorf("handler saw %+v", h.got())
 	}
 	c.Close()
 	s.Close()

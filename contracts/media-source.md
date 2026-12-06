@@ -281,7 +281,7 @@ A later `subscribe` **replaces** the set of topics; it doesn't add to it. Topics
 | `like` | The track's liked state can be read (`state.track.liked`, a bool; left out when unknown) and changed with `setLiked`. |
 | `queueEdit` | The queue can be changed: `moveQueueItem`, `removeQueueItem`, `clearQueue`. Needs `queue`. |
 | `levels` | The `levels` topic: sound levels for visualisers, below. |
-| `show` | The source has a window of its own and brings it to the front when asked (`show`). |
+| `show` | The source has a window of its own and brings it to the front when asked (`show`), or hides it when asked to toggle and it is already in front. |
 
 Without any capability: the `state` topic, `subscribe`, `getState` and `ping`.
 
@@ -422,7 +422,7 @@ Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the
 | `moveQueueItem` | `queueEdit` | `index`, `itemId`, `to` | Moves the item at `index` so that it ends up at index `to` in the whole queue. `itemId` is checked as for `playQueueItem` (`stale` if it doesn't match). Moving the playing item keeps it playing. A `to` outside the queue is `invalid`. |
 | `removeQueueItem` | `queueEdit` | `index`, `itemId` | Removes that item, with the same check. Removing the playing item moves on to the next, as `next` would. |
 | `clearQueue` | `queueEdit` | | Removes everything after the playing item; what is playing carries on. |
-| `show` | `show` | | Brings the source's own window to the front: opened if it was closed or hidden, taken out of the Dock if it was minimised, and its app made the active one. A consumer sends it only when the user asked for it there (a Library button), never by itself. Playback doesn't change. |
+| `show` | `show` | `toggle` (bool, optional) | Brings the source's own window to the front: opened if it was closed or hidden, taken out of the Dock if it was minimised, and its app made the active one. With `toggle: true`, a window that is already in front (shown, not minimised, and its app the active one) is hidden instead, as its close button would (the app keeps running); a button that opens and closes the window sends that. A source from before `toggle` ignores it and shows the window, so a consumer can always send it. A consumer sends `show` only when the user asked for it there (a Library button), never by itself. Playback doesn't change. |
 | `playItems` | `playItems` | `items`, `start`, `position`, `paused`, `from` | Hand-over, below. |
 | `getArtwork` | `artwork` | `artworkId`, `maxSize` (px, optional) | Reply: `{"type": "artwork", "re": …, "mime": "image/jpeg", "width": 600, "height": 600, "data": "<base64>"}`. At most 512 KB of image data; the source scales it down to fit. |
 | `ping` | | | Reply `ok`. For checking a connection that has been quiet. |
@@ -499,7 +499,7 @@ On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a p
 - `hello` refused for a missing `protocols` or `consumer` and for a `consumer.id` that isn't the checked identifier; a `protocol` refusal not retried until the descriptor changes; a `welcome` naming another id than the descriptor being refused;
 - `subscribe`, the `state` and `lyrics` events with word timings, `play`, `pause`, `seek`, `next`, `previous`, `getArtwork`, `getState` after a clock jump, and a silent source dropped after a failed `ping`;
 - on the source side only (asked by the probe, not used by a real consumer): the `queue` window, `getQueue` paging, `playQueueItem` with `stale`, and `playItems` with its reply.
-- `show`: GoobBar's Library button asked GoobMusic (Go, `go/mediasource`), whose window came to the front from behind other windows; the test source answered `ok`.
+- `show`: GoobBar's Library button asked GoobMusic (Go, `go/mediasource`), whose window came to the front from behind other windows; with `toggle: true` (on the real Touch Bar, through GoobBar's hooks), the first press brought GoobMusic's window to the front and the second, with it in front, hid the app; the test source answered `ok` and kept its pretend window shown or hidden.
 
 Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Linux or Windows; the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
 
