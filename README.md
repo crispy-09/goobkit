@@ -177,10 +177,14 @@ In an app built from the template (the template already does all of this):
    ```go
    import "goobkit/theme"
 
-   suiteTheme := theme.NewService(theme.Options{})
-   app := application.New(application.Options{ /* … */ Services: []application.Service{application.NewService(suiteTheme)}})
-   suiteTheme.Start(func(s theme.State) { app.Event.Emit("goob:theme", s) })
-   defer suiteTheme.Close()
+   var app *application.App
+   suiteTheme := theme.NewService(theme.Options{OnChange: func(s theme.State) {
+       if app != nil {
+           app.Event.Emit("goob:theme", s)
+       }
+   }})
+   defer theme.Shutdown(suiteTheme)
+   app = application.New(application.Options{ /* … */ Services: []application.Service{application.NewService(suiteTheme)}})
    ```
 
 3. **Frontend** (`main.js`), replacing `setAccent(...)` and any theme setting of the app's own:
