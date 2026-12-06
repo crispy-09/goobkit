@@ -125,7 +125,7 @@ Only a source touches its own files; **consumers never delete anything** in the 
 
 - macOS and Linux: Unix domain socket, stream type, mode `0600`.
 - Windows: also an AF_UNIX socket (Windows 10 1803 and later; Go's `net` package supports it), so the same Go code serves all three systems. Not tried.
-- One source serves any number of consumers at once. A consumer keeps one connection per source it uses and reconnects with back-off (1 s, 2 s, 5 s, then every 10 s) while the descriptor exists.
+- One source serves any number of consumers at once, and may refuse new connections beyond a cap of its own, no lower than 16. A consumer keeps one connection per source it uses and reconnects with back-off (1 s, 2 s, 5 s, then every 10 s) while the descriptor exists.
 
 ## Trust
 
@@ -206,6 +206,7 @@ UTF-8 JSON, one object per line (`\n`-terminated), at most 1 MiB per line. Every
 | Valid JSON with a missing or wrongly typed field | Replies `invalid` if the message has an `id`; ignores it if it doesn't. The connection stays open. Except `hello`, next row. |
 | A `hello` without a usable `protocols` list or `consumer` | The source replies `invalid` and closes the connection. |
 | Any other message before `hello` has been answered | The source replies `protocol` (with `re` if the message had an `id`) and closes the connection. A source sends nothing before `welcome`. |
+| No `hello` within 5 seconds of connecting | The source closes the connection. |
 | A second `hello` | `protocol` error; the connection stays open with what was agreed first. |
 | A reply whose `re` matches nothing waiting | Ignored (it is usually a late reply, below). |
 
@@ -397,7 +398,7 @@ To see the rest, a consumer pages with `getQueue`; to jump, it uses `playQueueIt
 
 ### Requests from the consumer
 
-Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the source has carried the command out (the player has been told). **There is no guarantee about the order of `ok` and the `state` event the command causes**: either may arrive first, and some commands change nothing (pausing what is paused). A consumer shows the result from `state`, not from `ok`; it may show a pressed button meanwhile. Errors look like `{"type": "error", "re": 7, "code": "unsupported", "message": "Seeking isn't possible in this stream"}`, with `code` one of `unsupported`, `invalid`, `notFound`, `stale`, `denied`, `busy`, `protocol`, `internal`. `message` is a short sentence a consumer may show the user.
+Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the source has carried the command out (the player has been told). **There is no guarantee about the order of `ok` and the `state` event the command causes**: either may arrive first, and some commands change nothing (pausing what is paused, `next` on the last item with repeat off) and are still answered `ok`: `unsupported` is only for a capability or request the source doesn't have, never for one that can't act right now. A consumer shows the result from `state`, not from `ok`; it may show a pressed button meanwhile. Errors look like `{"type": "error", "re": 7, "code": "unsupported", "message": "Seeking isn't possible in this stream"}`, with `code` one of `unsupported`, `invalid`, `notFound`, `stale`, `denied`, `busy`, `protocol`, `internal`. `message` is a short sentence a consumer may show the user.
 
 | Request | Needs | Fields | Notes |
 | --- | --- | --- | --- |
@@ -440,15 +441,15 @@ Hand-over moves what is playing, with what is up next and the position, from one
 - `items`: 1 to 200 tracks in the order they should play, the one to start with included (usually first, with what was up next after it). Only `title` is required; `id`, `external`, `artist`, `album` and `duration` are given when known. Items from a phone player usually have only `title` and `artist`.
 - `from` (optional): the source id the items' `id`s belong to. A source uses an item's `id` only when `from` is its own id; otherwise the ids mean nothing to it.
 - `start`: the index in `items` of the item to start with.
-- `position`: seconds into that item, **as of when the request is sent**. The consumer computes it from what it last knew of the old player, so time played since is included; if that is past the item's end, the consumer starts with the next item at 0 instead.
+- `position`: seconds into that item, **as of when the request is sent**. The consumer computes it from what it last knew of the old player, so time played since is included; if that is past the item's end, the consumer starts with the next item at 0 instead. The source does the same for its own delay: unless `paused` is set, it adds the time between receiving the request and starting the sound (times the rate), so the new player isn't behind the old one by however long the lookup took.
 - `paused`: load it and stay paused, rather than play.
 
 The source finds each item in its own catalogue: by `id` (when `from` allows), else by `external` ids, else by title, artist, album and duration (whichever are given). It skips what it can't find.
 
 - **It replaces its queue** with the found items, in the given order, turns shuffle off (the order already is the play order) and leaves repeat as it was.
-- **If the start item is found**, playback starts there at `position`.
+- **If the start item is found**, playback starts there at `position` (moved on as above), as soon as that item is found: the source doesn't wait for the rest of the list.
 - **If it isn't**, playback starts at the beginning of the next item after it that was found; if none after it was found, at the nearest found item before it. `position` is then ignored: it belonged to a different song.
-- **The reply** comes once that item is playing (or loaded, with `paused`), within the 15 s for `playItems`: `{"type": "ok", "re": 9, "found": 37, "missing": 2, "pending": 1, "started": 0}`. `started` is the index, in `items`, of the item that began. `pending` counts items the source is still looking up: it carries on and adds each one in its place as it is found (each change a new `queue` revision), and drops those it can't find. `found + missing + pending` is the number of items. A consumer that sees `started` ≠ `start` may tell the user ("Couldn't find this song; playing the next one").
+- **The reply** comes once that item is playing (or loaded, with `paused`): the player has opened it and sound is about to come out, not merely been told to load it. An item that turns out not to open counts as not found. Until the reply, `state.playback` is `buffering` at the requested position. The reply comes within the 15 s for `playItems`: `{"type": "ok", "re": 9, "found": 37, "missing": 2, "pending": 1, "started": 0}`. `started` is the index, in `items`, of the item that began. `pending` counts items the source is still looking up: it carries on and adds each one in its place as it is found (each change a new `queue` revision), and drops those it can't find. It stops adding the moment the queue is replaced by anything else (the user plays an album, another `playItems` arrives): late finds belong to the queue they were asked for. `found + missing + pending` is the number of items. A consumer that sees `started` ≠ `start` may tell the user ("Couldn't find this song; playing the next one").
 - **If nothing could be matched** by then: `notFound`, and nothing changes. If the source hasn't found anything to start with after 15 s: `busy`, and it doesn't start later.
 
 After `ok` the consumer pauses the old player. The order matters: the music never stops on one side before it has started on the other.
@@ -465,6 +466,7 @@ After `ok` the consumer pauses the old player. The order matters: the music neve
 - never sends a `positionAt` in the future, and never sends 0 for a position it doesn't know;
 - keeps text within the length caps;
 - answers every request it has a capability for, and `unsupported` to the rest;
+- closes a connection that hasn't sent `hello` within 5 seconds;
 - never blocks its player on a slow consumer: one that falls more than 64 messages behind is disconnected;
 - relaunches after updating itself in place.
 
