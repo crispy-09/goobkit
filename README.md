@@ -135,11 +135,11 @@ So the thin native shell fallback isn't needed. Details and limits are in [templ
 
 [`contracts/media-source.md`](contracts/media-source.md) defines it:
 
-- **Discovery:** a per-user runtime folder holding descriptor files and Unix sockets.
-- **Trust:** same-user checks on every system; on macOS, an allowlist of Goob apps signed by the same team as the app checking (an ad hoc build connects to nothing); and a switch per source in each consumer. How a third-party source would be approved later is written down too.
-- **Messages:** JSON lines with handshake, state (with the position rules lyrics need), queue with paging, lyrics with word timings, artwork, commands, hand-over, and what happens on broken input and timeouts.
+- **Discovery:** a per-user runtime folder (on macOS inside the Goob team's App Group container, which a Go app reaches through a small cgo call) holding descriptor files, lock files and Unix sockets named by a short hash of the source id, so socket paths stay within the system limits.
+- **Trust:** same-user checks on every system; on macOS, an allowlist of Goob apps signed by the same team as the app checking (an ad hoc build connects to nothing), with each source id tied to the signing identifier of the app serving it; and a switch per source in each consumer, on by default for first-party sources. Third-party sources and release packaging are left to later phases, with what is already settled for them written down.
+- **Messages:** JSON lines with a handshake that negotiates the protocol version from lists on both sides and names the consumer, state (with the position rules lyrics need), queue with paging, lyrics with word timings, artwork, commands, hand-over ("play these songs from here, at this position"), and what happens on broken input and timeouts.
 
-The Go and Swift helper libraries are not written yet; they come when GoobBar or GoobMusic needs them.
+GoobBar has its own Swift implementation of the consumer side and a test source (macOS only). GoobKit's shared Go and Swift helper libraries are not written yet; the Go one comes with GoobMusic.
 
 ## Design rules settled with the user
 
@@ -178,5 +178,5 @@ On **macOS 27.2 (Apple Silicon)**:
 
 ## Open questions
 
-- **Signing:** the media source contract's macOS checks and its runtime folder need the apps signed with one Developer ID team. Until then, ad hoc builds don't connect to each other.
+- **Signing:** the media source contract's macOS checks and its runtime folder need the apps signed by one team. An Apple Development certificate of that team works on the developer's own Mac (GoobBar runs that way); a Developer ID build hasn't been tried. Ad hoc builds don't connect to each other.
 - **Publishing `@goobkit/ui`:** `file:` paths work while every repo is local. Once they have remotes, use a git dependency or a private registry.
