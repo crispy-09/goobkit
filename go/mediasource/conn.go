@@ -626,6 +626,8 @@ func parseCommand(typ string, m map[string]json.RawMessage) (Command, []string, 
 		return cmd, []string{CapQueueEdit, CapQueue}, nil
 	case "clearQueue":
 		return cmd, []string{CapQueueEdit, CapQueue}, nil
+	case "show":
+		return cmd, []string{CapShow}, nil
 	case "playItems":
 		p, err := parsePlayItems(m)
 		if err != nil {

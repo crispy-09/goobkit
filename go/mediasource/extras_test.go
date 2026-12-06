@@ -186,6 +186,33 @@ func TestQueueEditNotDeclared(t *testing.T) {
 	}
 }
 
+// --- show ---
+
+func TestShow(t *testing.T) {
+	h := &likeHandler{}
+	s := serveWith(t, h, append([]string{"show"}, allCaps...), nil)
+	c := dial(t, s)
+	if err := c.Show(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.got(); len(got) != 1 || got[0].Type != "show" {
+		t.Errorf("handler saw %+v", got)
+	}
+	c.Close()
+	s.Close()
+	// not declared: unsupported, and the handler isn't asked
+	h2 := &likeHandler{}
+	s2 := serveWith(t, h2, allCaps, nil)
+	c2 := dial(t, s2)
+	var e *Error
+	if err := c2.Show(context.Background()); !errors.As(err, &e) || e.Code != CodeUnsupported {
+		t.Errorf("show without the capability: %v", err)
+	}
+	if len(h2.got()) != 0 {
+		t.Errorf("handler saw %+v", h2.got())
+	}
+}
+
 // --- levels ---
 
 func playingState() State {

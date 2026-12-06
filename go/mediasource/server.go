@@ -21,7 +21,7 @@ import (
 type Handler interface {
 	// Command carries out a command (play, pause, togglePlay, next, previous, seek, setShuffle, setRepeat,
 	// setVolume, setRate, playQueueItem, playItems, and with their capabilities setLiked, moveQueueItem,
-	// removeQueueItem, clearQueue). setLiked with a TrackID and the queue edits and playQueueItem with an ItemID
+	// removeQueueItem, clearQueue, show). setLiked with a TrackID and the queue edits and playQueueItem with an ItemID
 	// must be checked against the source's own current state: return Errorf(CodeStale, …) and do nothing when the
 	// track or the item no longer fits. (For setLiked and the queue edits the Source has already refused what
 	// doesn't fit what it last published, but only the handler knows the truth between two publishes.) The returned fields are added to the `ok` reply (playItems:

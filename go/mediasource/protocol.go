@@ -27,6 +27,7 @@ const (
 	CapLike      = "like"      // state.track.liked and setLiked
 	CapQueueEdit = "queueEdit" // moveQueueItem, removeQueueItem, clearQueue (needs CapQueue too)
 	CapLevels    = "levels"    // the `levels` topic
+	CapShow      = "show"      // `show`: the source's own window comes to the front
 )
 
 // Error codes.

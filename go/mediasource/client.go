@@ -309,6 +309,11 @@ func (c *Client) ClearQueue(ctx context.Context) error {
 	return c.do(ctx, map[string]any{"type": "clearQueue"})
 }
 
+// Show asks the source to bring its own window to the front (capability `show`). Only on the user's action.
+func (c *Client) Show(ctx context.Context) error {
+	return c.do(ctx, map[string]any{"type": "show"})
+}
+
 // do sends a request and turns an error reply into an *Error (check Code against the Code constants).
 func (c *Client) do(ctx context.Context, m map[string]any) error {
 	r, err := c.Request(ctx, m)
