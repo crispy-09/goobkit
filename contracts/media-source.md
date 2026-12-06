@@ -418,7 +418,7 @@ Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the
 | `setVolume` | `volume` | `volume` (0–1) | |
 | `setRate` | `rate` | `rate` | |
 | `setLiked` | `like` | `liked` (bool), `trackId` (optional) | Likes or unlikes the playing track. With `trackId`, the source replies `stale` and does nothing if that is no longer the playing track, so a tap that lands just after a track change can't like the wrong song. The new value arrives in `state`. |
-| `moveQueueItem` | `queueEdit` | `index`, `itemId`, `to` | Moves the item at `index` so that it ends up at index `to` in the whole queue. `itemId` is checked as for `playQueueItem` (`stale` if it doesn't match). Moving the playing item keeps it playing. |
+| `moveQueueItem` | `queueEdit` | `index`, `itemId`, `to` | Moves the item at `index` so that it ends up at index `to` in the whole queue. `itemId` is checked as for `playQueueItem` (`stale` if it doesn't match). Moving the playing item keeps it playing. A `to` outside the queue is `invalid`. |
 | `removeQueueItem` | `queueEdit` | `index`, `itemId` | Removes that item, with the same check. Removing the playing item moves on to the next, as `next` would. |
 | `clearQueue` | `queueEdit` | | Removes everything after the playing item; what is playing carries on. |
 | `playItems` | `playItems` | `items`, `start`, `position`, `paused`, `from` | Hand-over, below. |
@@ -504,7 +504,7 @@ Not tried yet: anything in Go (including the cgo container call); a Developer ID
 
 A visualiser should move with the real sound, and only the player has the samples: a consumer measuring the computer's sound output would need the system's audio recording permission and still wouldn't know whose sound it is. So a source with the `levels` capability sends them.
 
-- A consumer subscribes to the topic `levels` like any other. The source sends levels **only while at least one consumer is subscribed to it and sound is playing**; when playback stops it sends one last message with every band at 0 and then nothing.
+- A consumer subscribes to the topic `levels` like any other. The source sends levels **only while at least one consumer is subscribed to it and sound is playing**; "playing" means `state.playback` is `playing` (not `buffering`). When playback stops it sends one last message with every band at 0 and then nothing; that message can be dropped like any other (below), so a consumer also treats any `state` that isn't `playing` as silence.
 - `{"type": "levels", "at": 1764712345123, "bands": [0.12, 0.4, …]}`. `at` is the time (Unix ms) at which that sound reaches the output, on the same footing as `positionAt`, so a consumer applies `outputLatency` the way it does for lyrics. `bands` holds 8 to 64 numbers from low to high frequency, each 0 to 1 on a scale the source chooses to look right (for instance −60 dB to 0 dB mapped to 0–1); the count stays the same for a connection.
 - At most 30 messages a second. They are exempt from the 64-message back-pressure rule in one way: a source drops a `levels` message rather than queue it behind others, so levels never delay `state` and never get a consumer disconnected.
 - Levels are for showing and nothing else: a consumer doesn't store them or pass them on beyond its own display, and they aren't part of `getState`.
