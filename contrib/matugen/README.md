@@ -8,7 +8,7 @@ Add to matugen's `config.toml` (on Linux `~/.config/matugen/config.toml`):
 
 ```toml
 [templates.goob]
-input_path = '~/projects/goobeco/GoobKit/contrib/matugen/external.json'
+input_path = '/path/to/GoobKit/contrib/matugen/external.json'
 output_path = '~/.config/goob/external.json'
 ```
 

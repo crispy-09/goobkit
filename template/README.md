@@ -41,7 +41,7 @@ Windows and Linux have no panel: a click on the tray icon shows the main window,
 
 ## Starting a new app from it
 
-1. Copy this folder to `~/projects/goobeco/<App>/` (without `bin/`, `frontend/node_modules`, `frontend/dist`, `frontend/bindings` and `build/darwin/Assets.car`).
+1. Copy this folder to `<App>/` next to GoobKit (the same parent folder; without `bin/`, `frontend/node_modules`, `frontend/dist`, `frontend/bindings` and `build/darwin/Assets.car`).
 2. In `main.go` set `appName`, `appID` (reverse-DNS) and `appSettings` (the settings folder name). In `build/config.yml` set the same names under `info`, and in `Taskfile.yml` set `APP_NAME`. Then run `wails3 task update:build-assets` (not `common:update:build-assets`): it regenerates the plists, Windows files and Linux package files from `config.yml`, then puts back what Wails' generator gets wrong for a Goob app: it would set the Linux package's maintainer from git, add Wails' homepage, and add iOS and Android projects.
 3. To rename the Go module (`goobkit/template` in `go.mod`), also change the import in `frontend/src/lib/settings.svelte.js`: the bindings are generated under `frontend/bindings/<module path>/`, so `../../bindings/goobkit/template/index.js` stops resolving and the frontend build fails.
 4. In `frontend/src/main.js` set the app's own accent in `followSuiteTheme({ accent: 'teal', … })`. It is used when the user picks "Each app's own" colour, and when no colour can be found. In `go.mod`, the `replace goobkit/theme => ../go/theme` line becomes `../GoobKit/go/theme` from an app folder next to GoobKit.
