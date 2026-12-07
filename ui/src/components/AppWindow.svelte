@@ -87,7 +87,7 @@
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     grid-template-rows: var(--gk-top) minmax(0, 1fr) auto;
     grid-template-areas: 'side top' 'side main' 'bottom bottom';
-    --gk-top: var(--space-4);
+    --gk-top: var(--gk-gap);  /* without a top bar the card sits the same distance from every edge */
   }
   .framed.has-toolbar { --gk-top: var(--topbar-height); grid-template-areas: 'top top' 'side main' 'bottom bottom'; }
   .framed.no-sidebar { grid-template-columns: 0 minmax(0, 1fr); }
