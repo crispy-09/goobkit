@@ -52,15 +52,21 @@ def tray(kind, c="#000"):
     return phone(c, tface(9, 8.6, 1.45, c))  # link: the phone with the face (battery not known)
 
 def battery(level=None, charging=False, away=False, c="#000"):
-    """GoobLink's menu bar phone: filled from the bottom by the battery level; a bolt while charging; dim and
-    struck through while the phone is away."""
+    """GoobLink's menu bar phone: filled from the bottom by the battery level; while charging a bolt inside it, cut
+    out of the fill and solid above it; dim and struck through while the phone is away. A little wider than the
+    plain mark's phone, for the bolt."""
+    body = f'<rect x="4.25" y="1.25" width="9.5" height="15.5" rx="2.5" fill="none" stroke="{c}" stroke-width="1.5"/>'
     if away:
-        return f'<g opacity="0.45">{phone(c)}<path d="M2.5,15.5 L15.5,2.5" stroke="{c}" stroke-width="1.5" stroke-linecap="round"/></g>'
-    h = max(1.2, 10.9 * level / 100)
-    s = phone(c, f'<rect x="6.7" y="{14.8-h}" width="4.6" height="{h}" rx="0.9" fill="{c}"/>')
-    if charging:
-        s += f'<path d="M15.8,5.2 l-2.2,3.6 h1.8 l-0.9,3.4 2.9,-4.3 h-1.9 z" fill="{c}"/>'
-    return s
+        return f'<g opacity="0.45">{body}<path d="M2.5,15.5 L15.5,2.5" stroke="{c}" stroke-width="1.5" stroke-linecap="round"/></g>'
+    h = max(1.2, 11.2 * level / 100)
+    top = 15.0 - h
+    if not charging:
+        return body + f'<rect x="6.2" y="{top}" width="5.6" height="{h}" rx="0.9" fill="{c}"/>'
+    bolt = "M10.3,4.6 L6.9,9.6 H8.8 L7.7,13.4 L11.1,8.4 H9.2 Z"
+    return (body + f'<defs><mask id="m"><rect width="18" height="18" fill="#fff"/><path d="{bolt}" fill="#000" stroke="#000" stroke-width="0.5" stroke-linejoin="round"/></mask>'
+            f'<clipPath id="c"><rect x="0" y="0" width="18" height="{top}"/></clipPath></defs>'
+            f'<rect x="6.2" y="{top}" width="5.6" height="{h}" rx="0.9" fill="{c}" mask="url(#m)"/>'
+            f'<path d="{bolt}" fill="{c}" clip-path="url(#c)"/>')
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
