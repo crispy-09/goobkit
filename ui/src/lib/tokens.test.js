@@ -129,3 +129,18 @@ for (const [theme, v] of [['light', light], ['dark', dark]]) {
     check('on-error', ['error-bg'], 4.5)
   })
 }
+
+// The framed window's colours are made from the checked grounds (bg, surface, raised), so every contrast rule above
+// and every suite palette (which sets those grounds) holds on the frame, in the card and in a settings group inside it.
+for (const [theme, v] of [['light', light], ['dark', dark]]) {
+  test(`${theme}: the frame, the card and its groups are checked grounds, and tell apart`, () => {
+    const ground = (name) => {
+      const m = v[name]?.match(/^var\(--(bg|surface|raised)\)$/)
+      assert.ok(m, `${theme}: --${name} is ${v[name]}, not one of --bg, --surface, --raised`)
+      return m[1]
+    }
+    const frame = ground('frame'), card = ground('card'), group = ground('card-group')
+    assert.notEqual(v[card], v[frame], `${theme}: the card must differ from the frame`)
+    assert.notEqual(v[card], v[group], `${theme}: settings groups must differ from the card`)
+  })
+}

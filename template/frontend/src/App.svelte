@@ -1,4 +1,8 @@
-<!-- The main window: a sidebar of panes and the chosen pane. A new app replaces Home with its own content. -->
+<!--
+  The main window: GoobKit's framed AppWindow. The sidebar of panes sits on the frame, the chosen pane is the card.
+  A new app replaces Home with its own content; an app with a top bar, a side panel or a bottom bar passes the
+  `toolbar`, `panel` and `bottom` snippets (see GoobKit's README, "The framed window").
+-->
 <script>
   import { AppWindow, Sidebar, SidebarItem, Toaster } from '@goobkit/ui'
   import { Events, System } from '@wailsio/runtime'

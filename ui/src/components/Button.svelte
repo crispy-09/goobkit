@@ -2,12 +2,16 @@
   A text button. Use sparingly: actions in toolbars and rows are IconButtons with tooltips. Text buttons are for
   dialog actions and the one main action of a pane.
   variant: primary (accent, the default action) | secondary (bordered) | plain (text only) | danger (destructive)
+  size: sm | md | lg (40 px, larger type: a page's main action, e.g. Play under a page header)
+  pill: fully rounded ends. `icon` goes before the label; `iconFilled` fills it (a play triangle).
 -->
 <script>
   let {
     variant = 'secondary',
     size = 'md',
     icon: Icon = null,
+    iconFilled = false,
+    pill = false,
     type = 'button',
     disabled = false,
     children,
@@ -15,7 +19,7 @@
   } = $props()
 </script>
 
-<button class="gk-button {variant} {size}" {type} {disabled} {...rest}>
+<button class="gk-button {variant} {size}" class:pill class:filled={iconFilled} class:with-icon={!!Icon} {type} {disabled} {...rest}>
   {#if Icon}<Icon size={size === 'sm' ? 14 : 16} strokeWidth={2} aria-hidden="true" />{/if}
   {@render children?.()}
 </button>
@@ -28,6 +32,11 @@
     transition: background var(--duration-fast), filter var(--duration-fast), opacity var(--duration-fast);
   }
   .sm { height: var(--control-height-sm); padding: 0 var(--space-4); font-size: var(--text-md); border-radius: var(--radius-md); }
+  .lg { height: 40px; padding: 0 var(--space-7); font-size: var(--text-lg); gap: var(--space-4); }
+  .pill { border-radius: var(--radius-full); }
+  /* With an icon, a pill's left side is a little tighter, so the icon and label look centred. */
+  .lg.pill.with-icon { padding-left: var(--space-6); }
+  .filled :global(svg) { fill: currentColor; }
 
   .primary { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-semibold); }
   .primary:hover:not(:disabled) { background: var(--accent-hover); }

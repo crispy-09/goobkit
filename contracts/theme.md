@@ -130,7 +130,7 @@ Written by another tool, normally [matugen](https://github.com/InioX/matugen) fr
 
 Every app turns a seed into colours with `paletteFromSeed` from `@goobkit/ui`. It works in Material's HCT colour space (hue, chroma, tone), using the seed's hue and chroma at the tones that meet GoobKit's contrast minimums:
 
-- **Changes:** `--accent` (fills) and `--accent-text` (text and thin icons) for light and dark, and so everything made from them: hover and press shades, the selection, the focus ring, the info notice. With `tint`, the neutral backgrounds (`--bg`, `--surface`, `--raised`, `--separator`, `--fill`, `--field`) take the seed's hue at a very low chroma, at the same lightness as the untinted ones.
+- **Changes:** `--accent` (fills) and `--accent-text` (text and thin icons) for light and dark, and so everything made from them: hover and press shades, the selection, the focus ring, the info notice. With `tint`, the neutral backgrounds (`--bg`, `--surface`, `--raised`, `--separator`, `--fill`, `--field`) take the seed's hue at a very low chroma, at the same lightness as the untinted ones. The framed window's colours (`--frame`, `--card`, `--card-group`, `--card-border`) are not roles of their own: `tokens.css` makes them from these backgrounds, so they follow the palette without anything in this file or in `derived`.
 - **Stays:** the text colours, `--on-accent` (white), danger, success, the warning and error notices, the palette of named hues (sidebar tiles), shadows.
 - **Guarantee:** every pair GoobKit tests meets the same minimum for every seed (tested across the hue wheel and for grey, black, white and pure yellow). A grey seed gives a grey accent (macOS Graphite).
 

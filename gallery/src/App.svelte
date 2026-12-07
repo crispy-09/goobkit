@@ -2,6 +2,7 @@
   import { Segmented, Toaster, accents, followSuiteTheme, suiteTheme, seedFromImage, setLocalSeed, IconButton } from '@goobkit/ui'
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
   import Showcase from './Showcase.svelte'
+  import Framed from './Framed.svelte'
 
   const params = new URLSearchParams(location.search)
   let accent = $state(params.get('accent') ?? 'blue')
@@ -9,7 +10,12 @@
   // so the accent switcher shows the fixed accents; the source can be changed in the pane.
   suiteTheme.source = params.get('source') ?? 'app'
   if (params.get('custom')) Object.assign(suiteTheme, { source: 'custom', custom: params.get('custom'), seed: params.get('custom') })
+  if (params.get('window')) suiteTheme.appearance = params.get('window')
   $effect(() => { followSuiteTheme({ accent, get: async () => ({}) }) })
+
+  // ?window=light|dark (and &kind=settings): one framed window filling the page, for screenshots of the window alone.
+  const windowTheme = params.get('window')
+  const windowKind = params.get('kind') ?? 'library'
 
   const accentOptions = accents.map((a) => ({ value: a, label: a[0].toUpperCase() + a.slice(1) }))
 
@@ -38,6 +44,9 @@
   }
 </script>
 
+{#if windowTheme}
+  <Framed kind={windowKind} sidebarWidth={232} />
+{:else}
 <div class="page gk-scroll">
   <header>
     <h1>GoobKit</h1>
@@ -63,6 +72,7 @@
     <section class="gk-theme-dark col" aria-label="Dark"><Showcase theme="Dark" /></section>
   </div>
 </div>
+{/if}
 <Toaster />
 
 <style>

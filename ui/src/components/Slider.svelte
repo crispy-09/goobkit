@@ -1,6 +1,7 @@
 <!--
   A horizontal slider (volume, seek). Drag, click anywhere on the track, or use the arrow keys.
   `oninput` fires while dragging, `onchange` once when let go: seek on change, show the time on input.
+  thumb: 'hover' (shown while pointed at, focused or dragged) | 'always' (a seek or volume bar that is always there).
 -->
 <script>
   import { snap } from '../lib/format.js'
@@ -13,6 +14,7 @@
     label,
     valueText = undefined,
     disabled = false,
+    thumb = 'hover',
     oninput = undefined,
     onchange = undefined,
   } = $props()
@@ -62,6 +64,7 @@
   class="gk-slider"
   class:dragging
   class:disabled
+  class:thumb-always={thumb === 'always'}
   role="slider"
   tabindex={disabled ? -1 : 0}
   aria-label={label}
@@ -92,6 +95,7 @@
     transform: scale(0.85); opacity: 0; transition: transform var(--duration-fast), opacity var(--duration-fast);
   }
   .gk-slider:hover .thumb, .gk-slider:focus-visible .thumb, .dragging .thumb { opacity: 1; transform: scale(1); }
+  .thumb-always:not(.disabled) .thumb { opacity: 1; transform: none; }
   .gk-slider:focus-visible { box-shadow: none; }
   .gk-slider:focus-visible .thumb { box-shadow: var(--focus-ring); }
   .disabled { opacity: 0.45; }

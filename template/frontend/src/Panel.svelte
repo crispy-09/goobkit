@@ -70,9 +70,15 @@
 </div>
 
 <style>
-  /* The window is transparent with native rounded corners and shadow; the page paints the panel. */
+  /* The window is transparent with native rounded corners (12 pt) and shadow; the page paints the panel. It is the
+     framed window's language at popover size: the frame's colour, and the card's thin outline along the native
+     corners (it keeps the panel's edge visible over a dark desktop). No card inside: the panel is small enough to
+     be one surface. */
   :global(html[data-surface='panel']), :global(html[data-surface='panel'] body) { background: transparent; }
-  .panel { height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+  .panel {
+    height: 100vh; display: flex; flex-direction: column; background: var(--frame);
+    border-radius: 12px; box-shadow: inset 0 0 0 1px var(--card-border);
+  }
   header { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-4) var(--space-4) var(--space-3) var(--space-6); }
   .title { flex: 1; font-weight: var(--weight-semibold); font-size: var(--text-lg); }
   .search { padding: 0 var(--space-5) var(--space-4); }

@@ -131,11 +131,15 @@
 <style>
   .preview { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
   .mini {
-    display: flex; height: 92px; border-radius: var(--radius-lg); overflow: hidden; background: var(--bg);
+    display: flex; height: 92px; border-radius: var(--radius-lg); overflow: hidden; background: var(--frame);
     border: 0.5px solid var(--separator); box-shadow: var(--shadow-sm);
   }
-  .side { width: 34%; background: var(--surface); padding: var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: 7px; border-right: 0.5px solid var(--separator); }
-  .main { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; gap: 6px; }
+  .side { width: 34%; padding: var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: 7px; }
+  /* the page in its card, as in a framed window */
+  .main {
+    flex: 1; margin: var(--space-3) var(--space-3) var(--space-3) 0; padding: var(--space-3); display: flex; flex-direction: column; gap: 6px;
+    background: var(--card); border: 0.5px solid var(--card-border); border-radius: var(--radius-sm);
+  }
   .line { display: block; height: 5px; border-radius: 3px; background: var(--text-3); opacity: 0.6; width: 80%; }
   .line.short { width: 45%; }
   .line.dim { opacity: 0.35; }
@@ -155,7 +159,7 @@
     position: relative; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: none; background: var(--c);
     box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); display: grid; place-items: center; color: #fff;
   }
-  .swatch.on { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--c); }
+  .swatch.on { box-shadow: 0 0 0 2px var(--group, var(--raised)), 0 0 0 3.5px var(--c); }
   .swatch:disabled { opacity: 0.5; }
   .other { background: conic-gradient(#e5484d, #f5a524, #e5e510, #30a46c, #0d8090, #3e63dd, #8e4ec6, #e5484d); }
   .other.on { background: var(--c); }

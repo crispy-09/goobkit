@@ -52,6 +52,11 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.12);   /* menus, tooltips, toasts */
   --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.18);  /* dialogs */
+  /* The framed window (AppWindow): made from the colours above, so a suite palette moves them too. */
+  --frame: var(--surface);           /* the window's own ground: top bar, sidebar, side panel, bottom bar */
+  --card: var(--bg);                 /* the rounded card holding the page, a step lighter than the frame */
+  --card-border: var(--separator);   /* its thin outline */
+  --card-group: var(--surface);      /* settings groups inside the card (the frame's colour, so they read as boxes) */
 }
 
 /* ---------- Colours: dark ---------- */
@@ -96,6 +101,10 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --frame: var(--surface);
+  --card: var(--raised);
+  --card-border: color-mix(in srgb, var(--separator) 70%, var(--text) 8%);
+  --card-group: var(--surface);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -140,6 +149,10 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
     --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
+    --frame: var(--surface);
+    --card: var(--raised);
+    --card-border: color-mix(in srgb, var(--separator) 70%, var(--text) 8%);
+    --card-group: var(--surface);
   }
 }
 
@@ -204,6 +217,7 @@
   --radius-md: 8px;    /* icon buttons, fields, search */
   --radius-lg: 10px;   /* buttons, list rows, menus, groups */
   --radius-xl: 14px;   /* dialogs, panels */
+  --radius-card: 14px; /* the framed window's content card */
   --radius-bubble: 18px;
   --radius-full: 999px;
 
@@ -214,6 +228,8 @@
   --icon-size: 18px;
   --icon-size-sm: 14px;
   --sidebar-width: 220px;
+  --topbar-height: 48px;      /* a framed window's top bar (52px with the macOS traffic lights) */
+  --panel-width: 320px;       /* a framed window's side panel */
 
   /* Motion */
   --duration-fast: 0.12s;   /* hover, press, fades */

@@ -22,6 +22,10 @@
   import Moon from '@lucide/svelte/icons/moon'
   import Monitor from '@lucide/svelte/icons/monitor'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
+  import Play from '@lucide/svelte/icons/play'
+  import Download from '@lucide/svelte/icons/arrow-down-to-line'
+  import { ArrowPair } from '@goobkit/ui'
+  import Framed from './Framed.svelte'
 
   let { theme } = $props()
 
@@ -71,8 +75,14 @@
 
 <h2 class="theme">{theme}</h2>
 
+<!-- The framed window -->
+<h3>Framed window: top bar, sidebar, card, side panel, bottom bar</h3>
+<div class="frame big"><Framed kind="library" sidebarWidth={170} panelOpen={false} /></div>
+<h3>Framed window, settings style: the pane is the card</h3>
+<div class="frame mid"><Framed kind="settings" sidebarWidth={160} /></div>
+
 <!-- Window frame, sidebar, list rows, search -->
-<h3>Window, sidebar and list rows</h3>
+<h3>Window with a toolbar, sidebar and list rows</h3>
 <div class="frame">
   <AppWindow sidebarWidth={190}>
     {#snippet sidebar()}
@@ -119,6 +129,15 @@
   <Button size="sm">Small</Button>
 </div>
 <div class="line">
+  <Button variant="primary" size="lg" pill icon={Play} iconFilled>Play</Button>
+  <IconButton icon={Shuffle} label="Shuffle" variant="outlined" />
+  <IconButton icon={Download} label="Download" variant="outlined" pressed={shuffle} onclick={() => (shuffle = !shuffle)} />
+  <IconButton icon={Ellipsis} label="More" variant="outlined" />
+  <span class="gap"></span>
+  <ArrowPair backLabel="Scroll back" forwardLabel="Scroll forward" canBack={false} />
+  <IconButton icon={Ellipsis} label="More" variant="outlined" size="sm" />
+</div>
+<div class="line">
   <IconButton icon={Archive} label="Archive" />
   <IconButton icon={Pin} label="Pin" />
   <IconButton icon={Shuffle} label="Shuffle" pressed={shuffle} onclick={() => (shuffle = !shuffle)} />
@@ -152,7 +171,8 @@
   ]} />
   <Stepper bind:value={size} min={10} max={24} unit="pt" label="Text size" />
   <Stepper bind:value={delay} min={0} max={5} step={0.5} unit="s" label="Delay" format={(v) => v.toFixed(1)} />
-  <div style="width: 140px"><Slider bind:value={volume} label="Volume" valueText="{Math.round(volume * 100)}%" /></div>
+  <div style="width: 120px"><Slider bind:value={volume} label="Volume" valueText="{Math.round(volume * 100)}%" /></div>
+  <div style="width: 120px"><Slider bind:value={volume} label="Volume, thumb always shown" thumb="always" /></div>
 </div>
 
 <!-- Fields -->
@@ -180,7 +200,7 @@
 </div>
 
 <!-- Settings pane -->
-<h3>Settings pane</h3>
+<h3>Settings pane (plain window)</h3>
 <div class="frame settings">
   <SettingsPane title="Notifications">
     <SettingsGroup title="Alerts" footer="Shown as a banner from the system. Turn previews off to show only who wrote.">
@@ -243,6 +263,8 @@
   h3 { margin: var(--space-7) 0 var(--space-4); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-2); }
   .frame { border: 0.5px solid var(--separator); border-radius: var(--radius-xl); overflow: hidden; box-shadow: var(--shadow-md); }
   .frame :global(.gk-window) { height: 300px; }
+  .frame.big :global(.gk-window) { height: 520px; }
+  .frame.mid :global(.gk-window) { height: 400px; }
   .frame.settings { height: 420px; }
   .frame.appearance { height: 520px; }
   .frame.pad { padding: var(--space-6); background: var(--bg); margin-bottom: var(--space-4); }

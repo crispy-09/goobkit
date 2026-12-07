@@ -8,6 +8,8 @@ The shared design system for the Goob apps: one set of colours, type and compone
 
 ![The rest of the gallery](docs/screenshots/gallery-2.png)
 
+![The framed window, dark (gallery, made-up content)](docs/screenshots/window-framed-dark.png)
+
 ## What's here
 
 | Folder | What it is |
@@ -73,6 +75,8 @@ Values changed or dropped (all other colours keep GoobMessages' values):
 | Font sizes 10, 11.5, 12.5, 18, 19, 20, 40, 84 px | 11, 12, 13 for text; none for the rest | GoobMessages uses 15 sizes; GoobKit has seven (11, 12, 13, 14, 15, 17, 21 px). 18–20 px are emoji glyphs in its reaction picker and 40 / 84 px big emoji: those stay local to GoobMessages, not tokens. 10 px (reaction counts) becomes 11. |
 | Radii 2, 3, 7, 12, 15, 16, 32 px | 7 → 8 (`--radius-md`), 12 → 10 (`--radius-lg`, popovers); the rest local | 2 and 3 px (a quote bar, a favicon), 15 px (reaction chip), 16 px (media in bubbles) and 32 px (login artwork) belong to GoobMessages' own message components. |
 
+**The framed window** (`AppWindow`): `--frame` (the window's own ground: top bar, sidebar, side panel, bottom bar), `--card` (the rounded card holding the page, a step lighter), `--card-border` (its outline), `--card-group` (settings groups inside the card), `--radius-card` (14 px), `--topbar-height` (48 px; 52 px with the macOS traffic lights) and `--panel-width` (320 px). The colours are made from the grounds, not values of their own: `--frame` and `--card-group` are `--surface`; `--card` is `--bg` in light and `--raised` in dark; `--card-border` is `--separator` in light and `--separator` mixed with a little `--text` in dark. So a suite palette (which sets the grounds) moves them too, and every contrast rule below holds on them: `npm test` checks that they stay on the checked grounds and that the card differs from the frame and from its groups. A lighter group surface in dark mode was tried on paper and rejected: a switch's off track and the accent shape drop under 3:1 on it.
+
 Added: `--raised` (menus, dialogs, groups), `--pressed`, `--error-bg` / `--on-error`, `--success`, `--accent-text`, `--danger-text`, `--placeholder`, `--switch-off`, the palette with a text variant per hue, and the scales.
 
 **Contrast** (WCAG 2), checked by `npm test` for both themes and every accent, at rest and in the hover, press and highlight states:
@@ -93,16 +97,19 @@ All in `ui/src/components/`, exported from `@goobkit/ui`:
 
 | Component | For |
 | --- | --- |
-| `AppWindow` | The window frame: sidebar, optional toolbar, content. Leaves room for the macOS traffic lights and makes the top strip drag the window. |
-| `Sidebar`, `SidebarItem` | Sidebar with header and footer slots; items with a one-colour line icon (accent when selected), label and count. Headings: `<p class="gk-sidebar-heading">`. |
+| `AppWindow` | The window, **framed** by default: one `--frame` background holding the sidebar, an optional top bar (`toolbar`), an optional side panel (`panel`) and an optional bottom bar (`bottom`), with the page in a rounded, outlined card. Leaves room for the macOS traffic lights and makes the top strip drag the window. `framed={false}` keeps the plain look. See "The framed window". |
+| `Sidebar`, `SidebarItem` | Sidebar with header and footer slots; items with a one-colour line icon (accent when selected), label and count. `size="lg"` on the Sidebar (or an item): 36 px rows, larger type, more air around headings. Items can have a `subtitle` (a second line), a `leading` snippet in place of the icon (a small cover) and a `trailing` one (a playing mark). Headings: `<p class="gk-sidebar-heading">`. |
+| `SidePanel` | A panel beside the card (AppWindow's `panel`): title, an optional text action in the header (`action={{ label: 'Clear', onclick }}`), close; docked on the frame, or `floating` over the card in narrow windows (Escape closes it). |
+| `ListHeader` | Column names above a list, sticky, with hairlines; shares a `--cols` grid with the rows and stays outside the listbox, so it works over a virtual list. `sortable` with `bind:sort`: a click sorts, again the other way, a third time back to the list's own order. |
+| `ArrowPair` | ‹ › as one pair of outlined square buttons, ends disabled rather than hidden: paging a shelf or a section. |
 | `ListRow` | List rows: leading slot, title, one or two lines of subtitle, time/length, trailing slot, unread dot, selected state, right-click. |
-| `Button` | Text buttons: primary, secondary, plain, danger. |
-| `IconButton` | Icon buttons with a tooltip (`label` is required): plain, round, round-accent; `pressed` for toggles. |
+| `Button` | Text buttons: primary, secondary, plain, danger; `size` sm, md, lg (40 px); `pill` for fully round ends; `icon` before the label, `iconFilled` to fill it (Play as an accent pill: `variant="primary" size="lg" pill icon={Play} iconFilled`). |
+| `IconButton` | Icon buttons with a tooltip (`label` is required): plain, round, round-accent, **outlined** (a 40 px square with a thin outline, 32 px with `size="sm"`: the actions beside a page's main button); `pressed` for toggles. |
 | `Switch` | On/off. |
 | `Picker` | One of several, from a pop-up list drawn by GoobKit. |
 | `Segmented` | Two to four options side by side, text or icons. |
 | `Stepper` | A number with arrows; the value and unit are always shown beside the arrows and can be typed. |
-| `Slider` | Volume, seek. |
+| `Slider` | Volume, seek. The thumb shows on hover, focus and drag; `thumb="always"` keeps it shown (seek and volume bars). |
 | `TextField`, `SearchField` | Text input with label and error line; search with clear button. |
 | `ProgressBar` | Determinate or indeterminate, with label and detail. |
 | `Notice` | A notice line in a page (info, warning, error, success), with optional action and close. |
@@ -127,6 +134,34 @@ What the components are built to do:
 - **Dialogs keep focus inside them** and put it on the first field, else on the default action.
 - **Reduced motion is respected.**
 
+## The framed window
+
+The look every Goob desktop app has (first built in GoobMusic and approved there): one frame background holds the top bar, the sidebar, a docked side panel and a bottom bar, with no lines between them; the page sits in a rounded card with a thin border, a step lighter than the frame, and scrolls inside it. On macOS the traffic lights sit at the top bar's left end (or over the sidebar when there is no top bar); on Windows and Linux nothing is left for them. No `backdrop-filter`, and the grid's tracks are fixed sizes (the sidebar width, the top bar height, `auto` for the bottom bar), so WebKitGTK and WebView2 lay it out the way it is drawn.
+
+![Settings style: the pane is the card (template, light, tinted palette)](docs/screenshots/window-settings-light.png)
+
+How an app adopts it:
+
+1. **Window** (`App.svelte`): wrap the window in `AppWindow`. The page goes in as children and fills the card, which is a flex column: give the page's root `flex: 1; min-height: 0` (or `height: 100%`) and let it scroll itself (`gk-scroll`).
+
+   ```svelte
+   <AppWindow sidebarWidth={232} {toolbar} panel={panelOpen ? queue : undefined} bottom={signedIn ? transport : undefined}>
+     {#snippet sidebar()}<Sidebar size="lg">…</Sidebar>{/snippet}
+     <MyPage />
+   </AppWindow>
+   ```
+
+   - `sidebar` (snippet): the left column, on the frame. `sidebarWidth` (px; 0 hides it).
+   - `toolbar` (snippet, optional): a bar across the top of the whole window, `--topbar-height` tall. It starts after `--gk-lights` (84 px on macOS, 12 px elsewhere) and drags the window; its buttons and fields don't. To line something up with the card, use `calc(var(--sidebar-width) - var(--gk-lights) - var(--space-4))` for what sits over the sidebar.
+   - `panel` (snippet, optional): right of the card, on the frame. Use `SidePanel` (docked) or `SidePanel floating` (narrow windows); a docked one takes `--panel-width`.
+   - `bottom` (snippet, optional): a bar across the bottom (a transport bar). Draw it with no background or line of its own.
+   - `framed={false}`: the plain look (sidebar with a hairline, toolbar over the content, no card).
+   - The window is a size container named `gk-window` (`@container gk-window (max-width: …)`).
+2. **Inside the card** `--bg` is the card's colour, so anything drawn "on the background" (sticky headers, fades, the focus ring's gap) meets the card. `SettingsPane` draws no background there and its `SettingsGroup`s take `--card-group` (the frame's colour), so settings read as boxes in light and dark; `--gk-titlebar` is 0, so nothing pads for the traffic lights.
+3. **Settings-style apps** (sidebar of panes, no top bar): `<AppWindow>` with the `sidebar` and the pane; nothing else to do. The traffic lights sit over the sidebar, which leaves room for them.
+4. **Local overrides to remove**: anything that paints the sidebar's background or a border between the sidebar and the content, toolbar hairlines, `:global(html[data-titlebar='inset'])` paddings for the content's top (the card isn't under the traffic lights), the page background (the card has it), and `body` backgrounds (the frame colours the body).
+5. **Variants**: `Button variant="primary" size="lg" pill icon={Play} iconFilled` (a page's main action), `IconButton variant="outlined"` (the actions beside it), `ArrowPair` (shelf paging), `Slider thumb="always"` (seek, volume), `Sidebar size="lg"` with `SidebarItem subtitle leading trailing` (a library's sidebar), `ListHeader` (a table's column names), `SidePanel action` (Clear in a panel's header).
+
 ## The menu bar panel
 
 The milestone asked to prove this early. It works. On macOS a frameless, **non-activating NSPanel** (Wails v3's `MacWindowClassPanel`) holds the same web UI. It is created hidden at start and kept loaded.
@@ -137,7 +172,9 @@ The milestone asked to prove this early. It works. On macOS a frameless, **non-a
 
 So the thin native shell fallback isn't needed. Details and limits are in [template/README.md](template/README.md).
 
-![The menu bar panel](docs/screenshots/menu-bar-panel.png)
+**Its look** is the framed window's at popover size: the frame's colour (`--frame`) as its one surface, and the card's thin outline (`--card-border`) along the native 12 pt corners, which keeps its edge visible over a dark desktop. There is no card inside it: a popover is small enough to be one surface, and a nested box would only crowd it.
+
+![The menu bar panel's page, dark (rendered in WebKit outside the app)](docs/screenshots/menu-bar-panel.png)
 
 ## Media source contract
 
@@ -229,6 +266,8 @@ In an app built from the template (the template already does all of this):
 
 On **macOS 27.2 (Apple Silicon)**:
 
+- **The framed window** (`AppWindow`, its tokens, `SidePanel`, `ListHeader`, `ArrowPair`, the Button, IconButton, Slider and Sidebar variants): the gallery built and rendered in WebKit (an off-screen `WKWebView`), looked at in screenshots: the library window (top bar, roomy sidebar with two-line rows, card with a page header, sticky sortable list header, docked side panel with Clear, bottom bar with always-shown slider thumbs) and the settings style, each in light and dark, and both inside the gallery's scoped light and dark columns. The template was built (to a scratch folder, against a scratch theme folder) and run: Home and General in dark and light with a tinted palette from a custom colour, the traffic lights over the sidebar, a real click on a sidebar item. GoobMusic was moved onto it and compared with its approved screenshots (see its README). The menu bar panel's page was rendered in WebKit outside the app, dark only; **the panel itself was not opened** (its icon couldn't be reached in this Mac's menu bar). **Not checked:** WebKitGTK and WebView2 (the layout avoids grid tracks that size from their content and `backdrop-filter`, but it hasn't run there), window dragging by the top bar, sorting by click in the gallery, the floating side panel in the gallery.
+
 - `npm test` passes: helpers, plus the token checks (dark lists identical, Android colours match).
 - The gallery was built and rendered in WebKit (the engine the apps use on the Mac). Checked in screenshots: both themes, the menu (in the dark column's theme), a toast with action, the dialog.
 - The contrast figures above are computed from the tokens by `npm test`; nobody has checked them with a contrast tool on screen.
@@ -267,6 +306,8 @@ On **Linux** (Arch, Hyprland 0.57 on Wayland, GTK 3.24 and WebKitGTK 4.1 2.54, G
 
 - **Dark colours are written twice** in `tokens.css` (forced dark, and system dark), because CSS can't share one block between an attribute and a media query. A test keeps the two copies identical. `light-dark()` would avoid the copy, but WebKit resolves it inside custom properties against the root's theme, so it breaks scoped themes.
 - **Colours built from other colours** (`--accent`, `--danger`, `--focus-ring`) are declared again in every theme scope. A custom property is computed where it is declared, so it has to be declared where the palette it reads is.
+- **WebKit on macOS skips buttons with Tab** unless the system's keyboard navigation is on (see "Keyboard and accessibility minimums"); a keyboard-only path through an app needs lists or fields to land on.
+- **The framed window uses `:has()`** (a docked side panel takes away the card's right margin; the frame colours `body`): Safari 15.4, WebView2 105, WebKitGTK 2.36 or newer, all older than what `color-mix()` already needs.
 - **`color-mix()`** is used for hover and tint shades. That needs Safari 16.2, WebView2 111 or WebKitGTK 2.40, or newer.
 - **Open at login on macOS** loses `--hidden` for a bundled app (SMAppService can't pass arguments), so the app opens with its window at login. See the template README.
 

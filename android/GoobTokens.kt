@@ -53,7 +53,13 @@ data class GoobColors(
     val onDanger: Color,
     val success: Color,
     val isDark: Boolean,
-)
+) {
+    // The framed window's colours (tokens.css --frame, --card, --card-group): made from the grounds above, as on the
+    // desktop, so a seeded palette moves them too. The frame is the window's ground, the card a step lighter.
+    val frame: Color get() = surface
+    val card: Color get() = if (isDark) raised else bg
+    val cardGroup: Color get() = surface
+}
 
 object GoobPalette {
     // tokens: palette-light
