@@ -16,7 +16,7 @@ The starting point for every Goob desktop app: a [Wails v3](https://v3.wails.io)
 | `frontend/src/panes/` | `Home` (empty: the app's content goes here) and `General` (tray icon, open at login). |
 | `frontend/src/Panel.svelte` | The macOS menu bar panel. |
 | `frontend/src/lib/settings.svelte.js` | The settings as a reactive object shared by both windows; the defaults live here. |
-| `build/` | Wails' build and packaging scripts for the three systems; `build/tray/` holds the placeholder tray icons. |
+| `build/` | Wails' build and packaging scripts for the three systems (native builds only; see "Building"); `build/tray/` holds the placeholder tray icons. |
 
 ## The suite theme
 
@@ -61,6 +61,8 @@ wails3 build           # → bin/goobkit-template (macOS, Windows; Linux needs t
 wails3 package         # → bin/goobkit-template.app on macOS; installer / AppImage on the others
 wails3 dev             # live-reloading app
 ```
+
+**What the build downloads.** Go modules and npm packages, pinned by `go.sum` and the lockfile. On Linux, `wails3 package` makes an AppImage with linuxdeploy: the task puts a pinned release (`LINUXDEPLOY_VERSION` in `build/linux/Taskfile.yml`) in Wails' build folder and checks its SHA-256 before Wails would fetch linuxdeploy's moving "continuous" build itself; a file that doesn't match stops the package. Nothing else is fetched: Wails' stock Docker cross-compiling image (which downloaded a macOS SDK from a third-party repository with no checksum), its server-mode Dockerfile, its AppImage script and its Puppertino CSS download were removed, so each system's app is built on that system (the Windows build, without cgo, also cross-compiles from any system with plain Go).
 
 `build/darwin/Assets.car` (the macOS icon from `build/appicon.icon`) is made by every macOS build and not kept in git: Xcode's `actool` writes a slightly different file each time. It needs the Xcode command line tools; without them the app uses `icons.icns`.
 

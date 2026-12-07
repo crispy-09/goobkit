@@ -7,3 +7,4 @@ frontend/bindings
 
 # Made by every macOS build from build/appicon.icon (actool output differs from run to run)
 build/darwin/Assets.car
+build/linux/appimage/
