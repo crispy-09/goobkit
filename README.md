@@ -324,3 +324,7 @@ On **Linux** (Arch, Hyprland 0.57 on Wayland, GTK 3.24 and WebKitGTK 4.1 2.54, G
 
 - **Signing:** the media source contract's macOS checks and its runtime folder need the apps signed by one team. An Apple Development certificate of that team works on the developer's own Mac (GoobBar runs that way); a Developer ID build hasn't been tried. Ad hoc builds don't connect to each other.
 - **Publishing `@goobkit/ui`:** `file:` paths work while every repo is local. Once they have remotes, use a git dependency or a private registry.
+
+## App icons
+
+`tools/icons/make.py <out folder>` draws every app's icon (a flat dark tile, the app's mark in pale green with a ":3" face), the menu bar and tray marks, and GoobLink's menu bar phone at each battery level. It needs `rsvg-convert`. Its header says where each file goes in an app's `build/` folder.
