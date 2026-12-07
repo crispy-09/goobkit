@@ -8,6 +8,7 @@ The starting point for every Goob desktop app: a [Wails v3](https://v3.wails.io)
 | --- | --- |
 | `main.go` | The app, the main window (hidden title bar on macOS, the traffic lights over the sidebar), single instance (opening the app again brings its window forward), `--hidden` to start in the tray. |
 | `tray.go` | The tray / menu bar icon and its menu. On macOS: the menu bar panel. |
+| `dock_darwin.go`, `dock_other.go` | macOS: the Dock icon's switch (General › *Show in the Dock*, on by default). Off, the app lives in the menu bar and is in the Dock only while its window is open; without the menu bar icon the Dock icon stays. |
 | `trayhost_*.go` | Whether the desktop shows tray icons at all (Linux: a StatusNotifierWatcher on the session bus). |
 | `main.go` (suite theme) | `theme.NewService` from GoobKit's `go/theme`, bound to the frontend, emitting `goob:theme` to every window when the shared theme file changes (`../contracts/theme.md`). |
 | `settings.go` | Settings as one JSON file in the user's config folder, owner-only, written atomically; every change is broadcast to all windows. Launch at login. |

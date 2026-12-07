@@ -6,6 +6,7 @@ import { Settings } from '../../bindings/goobkit/template/index.js'
 
 export const defaults = {
   tray: true, // show the menu bar / tray icon
+  dock: true, // macOS: the Dock icon; off = menu bar only, in the Dock while the window is open
 }
 
 export const settings = $state({ ...defaults })

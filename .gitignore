@@ -1,3 +1,6 @@
 .DS_Store
 node_modules/
 dist/
+
+# The owner's working notes for coding assistants: local only.
+CLAUDE.md
