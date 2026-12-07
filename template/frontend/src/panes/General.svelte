@@ -26,7 +26,7 @@
       <Switch checked={settings.tray} onchange={(on) => setSetting('tray', on)} />
     </SettingsRow>
     {#if mac}
-      <SettingsRow title="Show in the Dock" description="Off: the app lives in the menu bar, and is in the Dock only while its window is open.">
+      <SettingsRow title="Show in the Dock">
         <Switch checked={settings.dock} disabled={!settings.tray} onchange={(on) => setSetting('dock', on)} />
       </SettingsRow>
     {/if}
