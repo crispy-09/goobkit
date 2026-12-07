@@ -17,7 +17,7 @@ You need Node 20 or newer and Go 1.26 or newer; for the template (and any app bu
 ```bash
 mkdir goob && cd goob
 git clone https://github.com/crispy-09/goobkit GoobKit
-git clone https://github.com/crispy-09/<app> <App>        # e.g. goobmusic GoobMusic; see each app's README
+git clone https://github.com/crispy-09/goobmusic GoobMusic  # one of the apps; the others: goobbar GoobBar, gooblink GoobLink, goobmessages GoobMessages
 (cd GoobKit && npm install)                               # once: ui, gallery and template/frontend (npm workspaces)
 ```
 
