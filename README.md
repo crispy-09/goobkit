@@ -2,7 +2,7 @@
 
 The shared design system for the Goob apps: one set of colours, type and components, and an app template, so every desktop app looks and behaves the same on macOS, Windows and Linux. It also holds the ecosystem's shared contracts.
 
-**Status:** first milestone steps 1, 2, 3 and 5 are done and were run on macOS, and the suite theme (`contracts/theme.md`) is built and was run on macOS. Step 4 (checking on Windows and Linux) hasn't been done: the Windows build compiles but hasn't been run, and Linux hasn't been built. Details under "What has been checked".
+**Status:** first milestone steps 1, 2, 3 and 5 are done and were run on macOS, and the suite theme (`contracts/theme.md`) is built and was run on macOS. Step 4 (checking on Windows and Linux) is half done: the template and the suite theme were built and run on a Linux machine (Arch, Hyprland on Wayland, WebKitGTK 4.1); the Windows build compiles but hasn't been run. Details under "What has been checked".
 
 ![The gallery: every component, light and dark](docs/screenshots/gallery.png)
 
@@ -245,12 +245,19 @@ On **macOS 27.2 (Apple Silicon)**:
 - **Inputs on this Mac (read only):** accent Graphite (`#8c8c8c`, matching `NSColor.controlAccentColor`), wallpaper path from `NSWorkspace`, its seed through ImageIO in 35 ms. A copy of `goobtheme` signed with the team's Apple Development certificate and the App Group entitlement found `config/` in the container; an unsigned build uses `~/Library/Application Support/Goob/config/`.
 - **Size:** the gallery's script went from 115 KB to 155 KB (minified, before gzip) with the palette, `seedFromImage` and the Appearance pane.
 - **matugen:** not installed here, so not run; the template's mapping was checked with Material Color Utilities' tonal-spot scheme (`contrib/matugen/README.md`).
-- **Not checked:** the Appearance pane in light mode in the app (only its preview, which draws both); the gallery's new section rendered on screen (built only); the menu bar panel following a change (it gets the event; it was hidden); two copies of the *app* (the template is single-instance, so the second program was the watcher); the Picker in the pane opened with a real click; the cross-fade by eye. **Windows and Linux: `go/theme` and the template's Go code build for both (`GOOS=windows`, `GOOS=linux` for the module), nothing has been run.**
+- **Not checked:** the Appearance pane in light mode in the app (only its preview, which draws both); the gallery's new section rendered on screen (built only); the menu bar panel following a change (it gets the event; it was hidden); two copies of the *app* (the template is single-instance, so the second program was the watcher); the Picker in the pane opened with a real click; the cross-fade by eye. **Windows: `go/theme` and the template's Go code build, nothing has been run. Linux: run, see below.**
+
+On **Linux** (Arch, Hyprland 0.57 on Wayland, GTK 3.24 and WebKitGTK 4.1 2.54, Go 1.27, Node 26), the template built with `-tags gtk3` and run on a headless output of the desktop, on a private D-Bus session bus with a stand-in tray host and a stand-in desktop portal (so nothing showed in the real tray or touched the real portal settings); the page was driven through WebKitGTK's remote inspector and looked at in screenshots:
+
+- `npm test` passes; `go test -race ./...` in `go/theme` passes, including `TestVectorsAreCurrent` (this machine's Node gives the same derived colours as the Mac's) and the lock across processes. `go test -tags goobdev ./...` in `go/mediasource` passes, so its Linux folder, lock and `SO_PEERCRED` check have run in tests.
+- The window opens with the sidebar flush at the top (no room left for macOS's traffic lights), as a native Wayland window. Hyprland draws no title bar or window buttons (it asks GTK for server-side decorations and draws only its border); closing it with the compositor's close hides the window while there is a tray, and quits without one.
+- **Suite theme:** with no file the app resolved the default source: Hyprland has no GNOME or KDE wallpaper setting, so it fell back to the portal's accent colour and wrote that seed and the `derived` block. Light and dark, the system's dark style from the portal (`color-scheme`, followed within 2 s, both ways), one colour picked by a click on a swatch in the Appearance pane (written to the file), a colour set from the terminal (`goobtheme set`) shown at once, and **matugen 4.2** writing `external.json` from the `contrib/matugen` template (`matugen color hex …`, then `matugen image … --prefer saturation` while the app was open: the app recoloured). Screenshots looked at: General and Appearance in light, dark and the matugen palette.
+- **Tray:** the item registers with a StatusNotifierWatcher under the app's name, its menu (Open, Quit) works over D-Bus, a click (Activate) shows the window, `--hidden` starts in the tray, Open at login writes and removes `$XDG_CONFIG_HOME/autostart/<app>.desktop` with `--hidden`. With no tray host the item can't register and the app quits when the window is closed.
 
 **Not checked:**
 
 - **Windows:** the template's Go code cross-compiles; nothing has been run.
-- **Linux:** the Go code type-checks; nothing has been built or run.
+- **Linux:** the default GTK 4 / WebKitGTK 6.0 build (not installed there); GNOME and KDE Plasma (their wallpaper and accent paths, GNOME's title bar drawn by GTK); a real tray (a stand-in watcher was used, not a panel's); real mouse and keyboard input; scaling above 1; the colour picker's GTK dialog.
 - **The gallery in WebView2 and WebKitGTK.**
 - **The Android sheet:** not compiled.
 - **The components with a screen reader.**
@@ -266,6 +273,8 @@ On **macOS 27.2 (Apple Silicon)**:
 - **A window that is hidden or fully covered doesn't redraw** (WebKit pauses its frames), so a theme change reaches it at once but shows, with its fade, when the window is seen again. Nothing is lost.
 - **External palettes are written in place by matugen**, not atomically; a reader that catches it half-written treats it as broken and reads it again on the next change event.
 - **Unsigned macOS builds** use `~/Library/Application Support/Goob/config/` rather than the App Group container, so they don't share a theme with signed builds.
+- **Linux, light or dark:** WebKitGTK on GTK 3 follows only a dark GTK theme, not the desktop's dark style, so `go/theme` reads the portal's `color-scheme` on Linux and passes it to the page (`State.system`); `applyTheme` uses it for `system`. It is looked at every 2 s, so a switch of the desktop's style shows within 2 s.
+- **Linux, colour from the desktop picture:** only GNOME and KDE Plasma say where their wallpaper is. On Hyprland and other wlroots desktops the default source falls back to the portal's accent colour (none on most of them), then to each app's own accent; matugen ("Another tool") is the way to follow the wallpaper there.
 - **JS and Go seeds can differ in the last bit of a float** between platforms (V8's maths differs per system). For a picture that would only change the seed when two colours tie to one bit; it never happened in 344 test pictures. Wallpapers are always resolved in Go, so apps never disagree on them.
 
 ## Open questions

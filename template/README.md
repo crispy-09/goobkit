@@ -8,6 +8,7 @@ The starting point for every Goob desktop app: a [Wails v3](https://v3.wails.io)
 | --- | --- |
 | `main.go` | The app, the main window (hidden title bar on macOS, the traffic lights over the sidebar), single instance (opening the app again brings its window forward), `--hidden` to start in the tray. |
 | `tray.go` | The tray / menu bar icon and its menu. On macOS: the menu bar panel. |
+| `trayhost_*.go` | Whether the desktop shows tray icons at all (Linux: a StatusNotifierWatcher on the session bus). |
 | `main.go` (suite theme) | `theme.NewService` from GoobKit's `go/theme`, bound to the frontend, emitting `goob:theme` to every window when the shared theme file changes (`../contracts/theme.md`). |
 | `settings.go` | Settings as one JSON file in the user's config folder, owner-only, written atomically; every change is broadcast to all windows. Launch at login. |
 | `frontend/src/main.js` | Loads the GoobKit CSS, follows the suite theme (`followSuiteTheme`, with the app's own accent), and mounts the window (`/`) or the panel (`/#panel`). |
@@ -36,7 +37,7 @@ The panel is a frameless window of class **NSPanel**, non-activating, attached t
 - **Escape** is handled by the page, not by Wails' `HideOnEscape`, which would act before the page sees the key. GoobKit's layer stack (`onEscape` in `@goobkit/ui`) closes an open menu or dialog first, clears a search field that has text, and hides the panel only when nothing else is open.
 - Rounded corners (12 pt) and the shadow are native; the page draws the content.
 
-Windows and Linux have no panel: a click on the tray icon shows the main window, and the menu has Open and Quit.
+Windows and Linux have no panel: a click on the tray icon shows the main window, and the menu has Open and Quit. On Linux the item is a StatusNotifierItem named after the app (`SetLabel(appName)`; Wails would call it "Wails").
 
 ## Starting a new app from it
 
@@ -65,16 +66,29 @@ wails3 dev             # live-reloading app
 
 Linux needs GTK 4 and WebKitGTK 6.0, which Wails v3.1 uses by default (`libgtk-4-dev libwebkitgtk-6.0-dev` on Debian 13 / Ubuntu 24.04 and newer, `gtk4 webkitgtk-6.0` on Arch); the Linux packages depend on the same. The older GTK 3 / WebKitGTK 4.1 stack (what GoobMessages uses today) needs `-tags gtk3` and the commented `depends` in `nfpm.yaml`. The Go bindings for the frontend (`frontend/bindings/`) are generated during the build and not kept in git.
 
+On Arch with the GTK 3 stack (the one that was run): `pacman -S go nodejs npm gcc pkgconf gtk3 webkit2gtk-4.1`. The Wails CLI itself links WebKitGTK, so without `webkitgtk-6.0` it has to be installed with the tag too, then every build passes it:
+
+```bash
+go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+wails3 build EXTRA_TAGS=gtk3                   # → bin/goobkit-template
+wails3 build DEV=true EXTRA_TAGS=gtk3          # development build: the web inspector is on
+```
+
+A development build can be driven from outside through WebKitGTK's remote inspector: start it with `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:<port>`; the page is then at `ws://127.0.0.1:<port>/socket/1/1/WebPage` (WebKit's inspector protocol, `Target.sendMessageToTarget` around `Runtime.evaluate`).
+
 ## Checked so far
 
 - **Starting a new app:** a clean copy of GoobKit (tracked files only, no `npm install`) and a copy of this folder next to it, following the steps above, in a scratch folder: `wails3 build` succeeded and the app opened its window. After renaming the app in `config.yml` and `Taskfile.yml`, `wails3 task update:build-assets` (run with a made-up git identity in the environment) left `nfpm.yaml` with the new name and description, the Goob maintainer, no homepage and the GTK 4 / WebKitGTK 6.0 dependencies, and no `build/ios`; the plain `common:update:build-assets` put back the git identity, Wails' homepage and `build/ios`. Before the Vite setting in step 4 the build failed, unable to find `@lucide/svelte` from GoobKit's files.
 - **macOS (27.2, Apple Silicon):** built, packaged as `.app` and run. Driven with real mouse clicks and key presses: the panel opens under the icon, takes typing while another app stays frontmost, filters, follows ↑/↓ and Enter, closes on click-away, on a second click and on Escape (after Escape has cleared the search text). The theme switch changes both windows. Turning the tray icon off hides it, after which closing the window quits. Turning it on makes closing the window hide it instead. A second launch brings the first copy's window back and exits. Open at login writes a LaunchAgent with `--hidden` and removes it again when switched off (bare binary). Clicking a settings row's title operates its control (a Segmented moves to the next option). The panel reopens with the first row selected, the search empty and the caret in it. The search field's clear button shows its tooltip. `go test` checks that quick settings changes leave the file in step with memory (it fails without the ordering fix). Skipping a window's own `settings:changed` echo is built but **not checked in the running app** (the screen locked before that test).
 - **Suite theme (macOS):** built with `go/theme` and run against a scratch folder (`GOOB_CONFIG_DIR`) next to `goobtheme watch`: the app found its wallpaper's colour and wrote it, colour changes made from the terminal showed in its window in 37 to 52 ms, and a click on a colour swatch reached the watcher. The Appearance pane was opened and used with real clicks. Figures in GoobKit's README.
 - **Windows:** the Go code cross-compiles for windows/amd64. **Not run.**
-- **Linux:** the Go code type-checks for linux/amd64. **Not built** (needs the GTK headers) **and not run.**
+- **Linux** (Arch, Hyprland 0.57 on Wayland, GTK 3.24 / WebKitGTK 4.1 2.54, `-tags gtk3`; on a headless output, on a private D-Bus bus with a stand-in tray host and desktop portal, the page driven through the remote inspector, results looked at in screenshots): production and development builds both built and ran. The window opened as a native Wayland window with the sidebar flush at the top; Home, General and Appearance looked right in light, dark and with a matugen palette. The tray item registered as "GoobKit Template" with a 32 px icon; its Activate showed the window, its menu's Open showed it and Quit quit. Closing the window (the compositor's close) hid it with the tray on and quit with the tray switched off, or with no tray host on the bus at all. `--hidden` started with no window. A second launch brought the first copy's window back and exited. Open at login wrote `$XDG_CONFIG_HOME/autostart/goobkit-template.desktop` (`Exec=… --hidden`) and removed it. Suite theme: see GoobKit's README. **Not checked on Linux:** the GTK 4 build, GNOME and KDE, a real panel's tray, real clicks and keys, window dragging by the sidebar's top strip, scaling above 1.
 
 ## Known limits
 
 - **Open at login, bundled app on macOS 13+:** Wails registers it with SMAppService, which can't pass arguments, so at login the app opens with its window instead of only in the menu bar. The bare binary uses a LaunchAgent, which does pass `--hidden`. Not fixed yet.
-- **GNOME** shows tray icons only with the AppIndicator extension (as with GoobMessages today).
+- **GNOME** shows tray icons only with the AppIndicator extension (as with GoobMessages today). Without any tray host (a desktop with no tray, a bar without one) Wails logs `systray error: failed to register` and the app has no icon; `trayhost_linux.go` notices this, so closing the window quits rather than leaving the app running out of reach. A tray host started later isn't followed by that check until the next close.
+- **Linux, the tray switch:** Wails 3.1.0's `Show` and `Hide` do nothing on Linux, so turning *Show in the tray* off while the app runs leaves the icon there until the app quits, and the icon is shown at start even when the switch is off. Closing the window still follows the switch (quits when it is off). Fixing it needs either a Wails version that implements them or creating the tray only while the switch is on (Wails can't remove an item once it is on the bus: its `Destroy` keeps the D-Bus name).
+- **Linux, window frame:** Wails draws no title bar of its own. Hyprland (and other tiling compositors) draw none either, so there are no window buttons; the compositor's own keys close and move the window. On GNOME, GTK 3 draws its own title bar above the page (not checked).
+- **Linux, open at login** writes an XDG autostart entry. Desktops that start those (GNOME, KDE, systemd sessions with `xdg-autostart-generator`) open it at login; plain Hyprland doesn't run autostart entries unless the user's setup does (`exec-once` with `dex`, uwsm).
 - **Linux focus-follows-mouse:** Wails skips hide-on-focus-lost there. It doesn't matter today, since Linux has no panel.
