@@ -54,7 +54,7 @@ The folder sits in the App Group container of the Goob apps' developer team, bec
 
 #### Linux
 
-`XDG_RUNTIME_DIR` is made by the login manager (systemd-logind on most desktops), owned by the user, mode `0700`. The first Goob app makes `goob/` inside it with `mkdir` mode `0700`. If `XDG_RUNTIME_DIR` is unset it uses `/tmp/goob-<uid>/`, made the same way; because `/tmp` is shared, the check (with `lstat`: not a symbolic link, owned by the user's uid, `mode & 0o077 == 0`) matters most here, and a folder someone else made first leaves the Goob apps without a folder rather than using it. No signing or entitlement is involved. **Not tried.** Sandboxed packages (Flatpak, Snap) don't see the host's runtime folder by default; see "Release packaging".
+`XDG_RUNTIME_DIR` is made by the login manager (systemd-logind on most desktops), owned by the user, mode `0700`. The first Goob app makes `goob/` inside it with `mkdir` mode `0700`. If `XDG_RUNTIME_DIR` is unset it uses `/tmp/goob-<uid>/`, made the same way; because `/tmp` is shared, the check (with `lstat`: not a symbolic link, owned by the user's uid, `mode & 0o077 == 0`) matters most here, and a folder someone else made first leaves the Goob apps without a folder rather than using it. No signing or entitlement is involved. **Tried** with `go/mediasource` (a release build serving, a release consumer connecting) under a scratch `XDG_RUNTIME_DIR`; the `/tmp` fallback not tried. Sandboxed packages (Flatpak, Snap) don't see the host's runtime folder by default; see "Release packaging".
 
 #### Windows
 
@@ -136,7 +136,7 @@ A source takes commands ("pause", "play this queue"), so only the user's own Goo
 The folder is reachable only by the user and the socket is `0600`, so other users can't reach it. In addition each side reads who is at the other end of the socket and closes the connection unless it is its own user:
 
 - **macOS:** `getpeereid` (or `LOCAL_PEERCRED`). Tried.
-- **Linux:** `SO_PEERCRED`. Not tried.
+- **Linux:** `SO_PEERCRED`. Tried (`go/mediasource` tests and a release build on Arch).
 - **Windows:** the `SIO_AF_UNIX_GETPEERPID` ioctl (`WSAIoctl`, defined in the Windows SDK's `afunix.h` as `_WSAIOR(IOC_VENDOR, 256)`) gives the peer's process id; `OpenProcess` and `GetTokenInformation(TokenUser)` then give its user SID, which must equal the side's own. GLib and the zbus D-Bus library use the same ioctl. Two caveats: Microsoft's documentation doesn't describe it (it is known from the SDK header and those projects), and a process id can be reused between the ioctl and `OpenProcess`, so the process handle is opened at once and the check is made against that handle. Not tried.
 
 ### 2. Which app, on macOS
@@ -501,7 +501,7 @@ On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a p
 - on the source side only (asked by the probe, not used by a real consumer): the `queue` window, `getQueue` paging, `playQueueItem` with `stale`, and `playItems` with its reply.
 - `show`: GoobBar's Library button asked GoobMusic (Go, `go/mediasource`), whose window came to the front from behind other windows; with `toggle: true` (on the real Touch Bar, through GoobBar's hooks), the first press brought GoobMusic's window to the front and the second, with it in front, hid the app; the test source answered `ok` and kept its pretend window shown or hidden.
 
-Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Linux or Windows; the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
+Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Windows, and on Linux anything beyond `go/mediasource` itself (no real Goob app has served or consumed there); the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
 
 ### Sound levels
 
