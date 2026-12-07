@@ -7,7 +7,7 @@
 //	goobtheme inputs                      this system's accent colour, wallpaper and its seed (read only)
 //	goobtheme seed <picture>              the seed colour of a picture
 //
-// GOOB_CONFIG_DIR replaces the folder (development setting).
+// Built with -tags goobdev, GOOB_CONFIG_DIR replaces the folder (development setting); without the tag it is ignored.
 package main
 
 import (

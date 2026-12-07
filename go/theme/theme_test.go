@@ -345,13 +345,6 @@ func TestConcurrentResolversWriteOnce(t *testing.T) {
 	}
 }
 
-func TestFolderOverride(t *testing.T) {
-	t.Setenv(EnvFolder, "/tmp/somewhere")
-	if d, _ := Folder(); d != "/tmp/somewhere" {
-		t.Fatal(d)
-	}
-}
-
 // appearanceInputs adds the system's light or dark preference (AppearanceInput), as Linux's inputs have.
 type appearanceInputs struct {
 	fakeInputs

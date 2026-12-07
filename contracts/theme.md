@@ -18,7 +18,7 @@ A shared **config** folder (not the runtime folder of the media source contract,
 
 - **macOS:** the container's path comes from `containerURLForSecurityApplicationGroupIdentifier:`, exactly as in the media source contract ("The runtime folder", macOS), which also covers signing and the entitlement. A build **without a Team ID** (ad hoc, as `wails3 build` makes by default) can't name the group; it uses `~/Library/Application Support/Goob/config/` instead. Unsigned development builds then share a theme among themselves, but not with signed builds.
 - **Who creates it:** whichever app writes first, with `mkdir` mode `0700` (a "file exists" error from a race is fine). Nobody deletes it. Unlike the runtime folder, nothing secret is kept here, so a folder with other permissions is still used.
-- **Development setting:** `GOOB_CONFIG_DIR=<folder>` in an app's environment replaces the folder above (tests, and running two copies against a scratch folder). It is for development only; nothing in a shipped app sets it.
+- **Development setting:** `GOOB_CONFIG_DIR=<folder>` (an absolute path) in an app's environment replaces the folder above (tests, and running two copies against a scratch folder). Only development builds honour it (Go: built with `-tags goobdev`; GoobBar: its development build); a shipped app ignores it, so its environment can't point it at another theme file.
 
 Files in the folder:
 
