@@ -5,18 +5,45 @@
 GoobKit is the shared design system of the Goob apps, one developer's small set of desktop apps (a Touch Bar host, a music player, a phone link, a messages client) that share one look on macOS, Windows and Linux. It holds CSS tokens and Svelte 5 components (`@goobkit/ui`, with a gallery page), a [Wails v3](https://v3.wails.io) app template (Go and Svelte, with a tray icon and a macOS menu bar panel), and the contracts the apps share (a media source protocol and a suite-wide theme file) with their Go helpers. It is a library and a starting point, not an app.
 
 - **Tested where:** built, run and tested on macOS 27.2 (Apple Silicon); the template and the theme code also built and run on Linux (Arch, Hyprland on Wayland, WebKitGTK 4.1); the Windows build compiles but has never been run, and the Android tokens file has not been compiled. Details in "What has been checked".
-- **Build from a fresh clone** (Node 20 or newer, Go 1.26 or newer, and for the template the Wails CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`):
+- **Nothing to install:** GoobKit is not installed by itself. An app built on it finds it as a sibling folder; see "Using GoobKit".
+- **Licence:** MIT (`LICENSE`); third-party software and assets in [`THIRD_PARTY.md`](THIRD_PARTY.md). Coding agents: [`AGENTS.md`](AGENTS.md). Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: [`SECURITY.md`](SECURITY.md).
 
-  ```bash
-  git clone <GoobKit repository> GoobKit && cd GoobKit
-  npm install && npm test                                   # the components' helpers, tokens and palettes
-  (cd go/theme && go test ./... && go test -tags goobdev ./...)
-  (cd go/mediasource && go test -tags goobdev ./...)
-  npm run gallery                                           # every component, at http://127.0.0.1:5180
-  cd template && wails3 build                               # the template app
-  ```
+## Using GoobKit
 
-  The apps built on GoobKit expect it as a **sibling folder**: clone it next to them (`parent/GoobKit`, `parent/GoobBar`, `parent/GoobMusic`, …); they use `"file:../GoobKit/ui"` and `replace goobkit/theme => ../GoobKit/go/theme`.
+You need Node 20 or newer and Go 1.26 or newer; for the template (and any app built from it) also the Wails CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`.
+
+**Next to the apps.** Every Goob app (GoobBar, GoobMusic, GoobLink, GoobMessages) expects GoobKit in the same parent folder, in a folder named exactly `GoobKit` (the name matters on case-sensitive file systems): the apps use `"file:../GoobKit/ui"` for npm and `replace goobkit/theme => ../GoobKit/go/theme` (and `goobkit/mediasource`) for Go.
+
+```bash
+mkdir goob && cd goob
+git clone https://github.com/crispy-09/goobkit GoobKit
+git clone https://github.com/crispy-09/<app> <App>        # e.g. goobmusic GoobMusic; see each app's README
+(cd GoobKit && npm install)                               # once: ui, gallery and template/frontend (npm workspaces)
+```
+
+**Starting a new app from the template:** copy `template/` to `<App>/` next to `GoobKit` and follow [template/README.md](template/README.md), "Starting a new app from it" (names in `main.go`, `build/config.yml` and `Taskfile.yml`, the `file:` and `replace` paths, the app's accent and icons). Then `cd <App> && wails3 build`.
+
+**Checks** (contributors: before every pull request):
+
+```bash
+cd GoobKit
+scripts/check.sh            # npm test; go test in go/theme (plain and -tags goobdev) and go/mediasource (-tags goobdev);
+                            # go vet and go test in template/. --race adds the race detector.
+npm run gallery             # every component, light and dark, at http://127.0.0.1:5180
+cd template && wails3 build # the template app
+```
+
+## Updating
+
+`git pull` in `GoobKit`, then `npm install` at its root if `package-lock.json` changed. The apps link to GoobKit's folder rather than copying it, so each app picks the change up the next time it is built; rebuild the apps you use.
+
+## Removing
+
+Delete the `GoobKit` folder. Nothing else was installed. The apps next to it stop building until it is back (already-built apps keep working: GoobKit is compiled into them).
+
+## Building for development
+
+Everything above, plus `npm run build` (gallery and template frontend), `wails3 dev` in `template/` for a live-reloading app, and `go build -tags goobdev ./cmd/goobtheme` in `go/theme` for the theme CLI that follows `GOOB_CONFIG_DIR`. Details of the template's builds per system are in [template/README.md](template/README.md#building).
 
 ## About
 
@@ -348,3 +375,7 @@ On **Linux** (Arch, Hyprland 0.57 on Wayland, GTK 3.24 and WebKitGTK 4.1 2.54, G
 ## App icons
 
 `tools/icons/make.py <out folder>` draws every app's icon (a flat dark tile, the app's mark in pale green with a ":3" face), the menu bar and tray marks, and GoobLink's menu bar phone at each battery level. It needs `rsvg-convert`. Its header says where each file goes in an app's `build/` folder.
+
+## Licence
+
+GoobKit is under the [MIT licence](LICENSE). It vendors part of Material Color Utilities (Apache-2.0, `ui/src/lib/mcu/LICENSE`), and the template's stock Wails build assets (MIT, including the Wails logo as a placeholder icon) are to be replaced by each app. The full list, with every direct dependency's licence, is in [THIRD_PARTY.md](THIRD_PARTY.md).
