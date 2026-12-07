@@ -38,6 +38,7 @@ type Service struct {
 	size     int64
 	extMod   time.Time
 	resolved struct{ from, seed string } // the last seed this app found, to skip finding it again
+	system   string                      // the system's light or dark preference, where it is read (State.System)
 	kick     chan struct{}
 	stop     chan struct{}
 	done     chan struct{}
@@ -65,6 +66,8 @@ func NewService(o Options) *Service {
 	} else {
 		s.last = stateOf(file{settings: Defaults(), status: StatusMissing}, nil)
 	}
+	s.system = s.readSystem()
+	s.last.System = s.system
 	go s.run()
 	return s
 }
@@ -131,6 +134,7 @@ func (s *Service) refresh() {
 	mod, size, ext := s.stamps()
 	s.mu.Lock()
 	s.modTime, s.size, s.extMod = mod, size, ext
+	st.System = s.system
 	changed := !reflect.DeepEqual(st, s.last)
 	s.last = st
 	s.mu.Unlock()
@@ -192,10 +196,39 @@ func (s *Service) run() {
 	}
 }
 
-// maintain is what the service does on every change and tick: resolve the seed, then repair `derived`.
+// maintain is what the service does on every change and tick: resolve the seed, then repair `derived`, and follow
+// the system's light or dark preference where it is read.
 func (s *Service) maintain() {
 	s.resolve()
 	s.repairDerived()
+	s.followSystem()
+}
+
+// readSystem asks the inputs for the system's light or dark preference, if they can tell.
+func (s *Service) readSystem() string {
+	if a, ok := s.opts.Inputs.(AppearanceInput); ok {
+		if v := a.Appearance(); v == AppearanceDark || v == AppearanceLight {
+			return v
+		}
+	}
+	return ""
+}
+
+// followSystem tells OnChange when the system's light or dark preference has changed.
+func (s *Service) followSystem() {
+	v := s.readSystem()
+	s.mu.Lock()
+	if v == s.system {
+		s.mu.Unlock()
+		return
+	}
+	s.system = v
+	s.last.System = v
+	st := s.last
+	s.mu.Unlock()
+	if s.opts.OnChange != nil {
+		s.opts.OnChange(st)
+	}
 }
 
 // repairDerived writes a missing or stale `derived` block when a seed is in force (under the lock, and only if it

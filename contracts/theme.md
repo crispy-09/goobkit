@@ -47,7 +47,7 @@ Files in the folder:
 | Field | Values | Default | Meaning |
 | --- | --- | --- | --- |
 | `version` | whole number | `1` | This document's version. |
-| `appearance` | `system`, `light`, `dark` | `system` | `system` follows the operating system's setting. |
+| `appearance` | `system`, `light`, `dark` | `system` | `system` follows the operating system's setting (on Linux the desktop portal's `color-scheme`, which the apps read themselves: WebKitGTK on GTK 3 doesn't follow it). |
 | `source` | `wallpaper`, `system`, `custom`, `external`, `app` | `wallpaper` | Where the colour comes from (below). |
 | `custom` | `#rrggbb` | none | The colour the user picked for `custom`. Kept when another source is chosen, so switching back finds it again. |
 | `tint` | `true`, `false` | `true` | Whether the backgrounds take a faint tint of the colour. Ignored for `app`. |
@@ -104,7 +104,7 @@ Where the input comes from:
 | --- | --- | --- |
 | macOS | `NSColor.controlAccentColor` in sRGB (Graphite gives grey; "Multicolour" gives the system blue) | `NSWorkspace desktopImageURLForScreen:` for the main screen; decoded with ImageIO (JPEG, PNG, HEIC and the rest), which also scales it down |
 | Windows | `HKCU\Software\Microsoft\Windows\DWM\AccentColor` (DWORD, `0xAABBGGRR`) | `HKCU\Control Panel\Desktop\WallPaper`; when that file is missing, `%APPDATA%\Microsoft\Windows\Themes\TranscodedWallpaper` |
-| Linux | the desktop portal: `org.freedesktop.portal.Settings.ReadOne("org.freedesktop.appearance", "accent-color")`, three doubles 0–1 (GNOME 47+, KDE 6) | GNOME: `gsettings get org.gnome.desktop.background picture-uri` (`picture-uri-dark` when the system is dark); KDE Plasma: `Image=` under `[Containments][…][Wallpaper][org.kde.image][General]` in `~/.config/plasma-org.kde.plasma.desktop-appletsrc` |
+| Linux | the desktop portal: `org.freedesktop.portal.Settings.ReadOne("org.freedesktop.appearance", "accent-color")`, three doubles 0–1 (GNOME 47+, KDE 6) | GNOME: `gsettings get org.gnome.desktop.background picture-uri` (`picture-uri-dark` when the system is dark); KDE Plasma: `Image=` under `[Containments][…][Wallpaper][org.kde.image][General]` in `~/.config/plasma-org.kde.plasma.desktop-appletsrc`; other desktops (Hyprland, Sway, …): none, so the accent colour fallback applies, and matugen (`external`) is the way to follow the wallpaper |
 
 A picture that can't be found or decoded (a dynamic or video wallpaper, a format Go doesn't read on Linux and Windows: JPEG, PNG and GIF are read) counts as "no wallpaper" and the fallback in "Colour sources" applies.
 

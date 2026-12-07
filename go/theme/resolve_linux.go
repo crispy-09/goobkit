@@ -2,10 +2,12 @@
 
 package theme
 
-// Written from the XDG desktop portal, GNOME and KDE Plasma documentation. Built, not run.
+// Written from the XDG desktop portal, GNOME and KDE Plasma documentation. The portal's accent colour and colour
+// scheme were run on Linux (Hyprland) against a stand-in portal; the GNOME and KDE wallpaper paths have not been run.
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"math"
 	"net/url"
@@ -21,33 +23,44 @@ import (
 
 type systemInputs struct{}
 
-// Accent asks the desktop portal for org.freedesktop.appearance accent-color: three doubles 0–1 (GNOME 47+,
-// KDE Plasma 6). Desktops without it have no accent colour here.
-func (systemInputs) Accent() (string, bool) {
+// portalSetting reads one org.freedesktop.appearance setting from the desktop portal, unwrapped. ReadOne is the
+// current method; older portals have only Read, which wraps the value in one more variant.
+func portalSetting(key string) (any, bool) {
 	conn, err := dbus.SessionBus() // shared connection, not closed
 	if err != nil {
-		return "", false
+		return nil, false
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
 	obj := conn.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
 	var v dbus.Variant
-	call := obj.Call("org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", "accent-color")
+	call := obj.CallWithContext(ctx, "org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", key)
 	if call.Err != nil {
-		// Older portals have only Read, which wraps the value in one more variant.
-		call = obj.Call("org.freedesktop.portal.Settings.Read", 0, "org.freedesktop.appearance", "accent-color")
+		call = obj.CallWithContext(ctx, "org.freedesktop.portal.Settings.Read", 0, "org.freedesktop.appearance", key)
 		if call.Err != nil {
-			return "", false
+			return nil, false
 		}
 	}
 	if call.Store(&v) != nil {
-		return "", false
+		return nil, false
 	}
 	for i := 0; i < 2; i++ {
 		if inner, ok := v.Value().(dbus.Variant); ok {
 			v = inner
 		}
 	}
+	return v.Value(), true
+}
+
+// Accent asks the desktop portal for org.freedesktop.appearance accent-color: three doubles 0–1 (GNOME 47+,
+// KDE Plasma 6). Desktops without it have no accent colour here.
+func (systemInputs) Accent() (string, bool) {
+	val, ok := portalSetting("accent-color")
+	if !ok {
+		return "", false
+	}
 	var rgb []float64
-	switch t := v.Value().(type) {
+	switch t := val.(type) {
 	case []any:
 		for _, x := range t {
 			if f, ok := x.(float64); ok {
@@ -67,6 +80,22 @@ func (systemInputs) Accent() (string, bool) {
 	}
 	to := func(c float64) int { return int(math.Round(c * 255)) }
 	return fmt.Sprintf("#%02x%02x%02x", to(rgb[0]), to(rgb[1]), to(rgb[2])), true
+}
+
+// Appearance asks the desktop portal for org.freedesktop.appearance color-scheme: 1 prefers dark, 2 prefers light,
+// 0 no preference. WebKitGTK on GTK 3 doesn't follow it (only a dark GTK theme), so the apps apply it themselves.
+func (systemInputs) Appearance() string {
+	val, ok := portalSetting("color-scheme")
+	if !ok {
+		return ""
+	}
+	switch n, _ := val.(uint32); n {
+	case 1:
+		return AppearanceDark
+	case 2:
+		return AppearanceLight
+	}
+	return ""
 }
 
 func (systemInputs) Wallpaper() (string, bool) {

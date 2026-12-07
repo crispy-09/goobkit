@@ -23,6 +23,14 @@ type Inputs interface {
 	WallpaperSeed(path string) (string, bool)
 }
 
+// AppearanceInput is an optional part of Inputs: the system's light or dark preference, for a system whose web view
+// doesn't follow it by itself (Linux: WebKitGTK on GTK 3 follows only the GTK theme, not the desktop's dark style).
+// It returns "dark", "light", or "" when the system states no preference or can't be asked. Cheap: called every
+// few seconds.
+type AppearanceInput interface {
+	Appearance() string
+}
+
 // SystemInputs returns this system's accent colour and wallpaper (see resolve_<system>.go).
 func SystemInputs() Inputs { return systemInputs{} }
 

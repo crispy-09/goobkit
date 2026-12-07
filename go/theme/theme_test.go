@@ -351,3 +351,41 @@ func TestFolderOverride(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+// appearanceInputs adds the system's light or dark preference (AppearanceInput), as Linux's inputs have.
+type appearanceInputs struct {
+	fakeInputs
+	appearance atomic.Value // string
+}
+
+func (f *appearanceInputs) Appearance() string { v, _ := f.appearance.Load().(string); return v }
+
+// The system's preference is in State from the start, follows changes, and survives changes to the file.
+func TestSystemAppearance(t *testing.T) {
+	dir := t.TempDir()
+	in := &appearanceInputs{}
+	in.appearance.Store("dark")
+	r := newRecorder()
+	svc := NewService(Options{Dir: dir, Inputs: in, OnChange: r.on, Interval: 50 * time.Millisecond})
+	defer Shutdown(svc)
+	if s := svc.Get(); s.System != AppearanceDark {
+		t.Fatalf("at start: %+v", s)
+	}
+	in.appearance.Store("light")
+	r.wait(t, "light", func(s State) bool { return s.System == AppearanceLight })
+	if err := svc.Set(Change{Source: ptr(SourceCustom), Custom: ptr("#c2185b")}); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.wait(t, "custom", func(s State) bool { return s.Seed == "#c2185b" }); s.System != AppearanceLight {
+		t.Fatalf("file change lost the system appearance: %+v", s)
+	}
+	in.appearance.Store("bogus") // anything else is no preference
+	r.wait(t, "none", func(s State) bool { return s.System == "" })
+
+	// Inputs without the method (macOS, Windows): never set.
+	plain := NewService(Options{Dir: dir, Inputs: &fakeInputs{}, Interval: 50 * time.Millisecond})
+	defer Shutdown(plain)
+	if s := plain.Get(); s.System != "" {
+		t.Fatalf("plain inputs: %+v", s)
+	}
+}

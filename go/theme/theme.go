@@ -263,6 +263,9 @@ type State struct {
 	Seed       string    `json:"seed"`     // the colour in effect, "" for none (the app's own accent)
 	External   *External `json:"external"` // external.json when the source is external and it is usable
 	Locked     bool      `json:"locked"`   // written by a newer version: shown, not changed
+	// System is the system's light or dark preference ("dark", "light"), only where the web view doesn't follow it
+	// by itself (Linux); empty elsewhere and when there is none. Not part of the file: each app reads it.
+	System string `json:"system"`
 }
 
 // stateOf works out the seed in effect for the settings, as contracts/theme.md, "Colour sources", says.

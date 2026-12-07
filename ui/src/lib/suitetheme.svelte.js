@@ -12,6 +12,7 @@ export const presetColours = ['#3a6ea5', '#0d8090', '#2e7d4f', '#5856d6', '#9b3f
 /**
  * What the shared file says (the goobkit/theme Service's State): appearance, source, custom, tint, seed (the colour
  * in effect, "" when there is none), external (external.json, or null), locked (set by a newer version: read only),
+ * system (the system's "dark" or "light" where the web view doesn't follow it by itself: Linux; else ""),
  * error (a short line when the last change couldn't be saved). `ready` turns true once it has been loaded.
  */
 export const suiteTheme = $state({
@@ -22,6 +23,7 @@ export const suiteTheme = $state({
   seed: '',
   external: null,
   locked: false,
+  system: '',
   error: '',
   ready: false,
 })
@@ -36,7 +38,10 @@ let applied = false
  * "app" source, or when there is no seed yet). `fade` cross-fades the colours.
  */
 export function applyTheme(state, { accent = appAccent, fade = false, seed = undefined } = {}) {
-  setTheme(state.appearance)
+  // "system" is left to the web view's own dark mode, except where the backend reads the system's choice because
+  // the web view doesn't follow it (WebKitGTK on GTK 3 follows only the GTK theme).
+  const sys = state.system === 'dark' || state.system === 'light' ? state.system : null
+  setTheme(state.appearance === 'system' && sys ? sys : state.appearance)
   setAccent(accent)
   const own = seed ?? (state.source === 'app' ? null : state.seed || null)
   let p = null
