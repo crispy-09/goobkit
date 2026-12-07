@@ -333,3 +333,32 @@ func (c *Client) do(ctx context.Context, m map[string]any) error {
 	}
 	return nil
 }
+
+// OfferDevices tells the source which other devices this consumer can move music to and from (`devices`, when the
+// welcome lists the `devices` capability), replacing what it offered before; nil or empty withdraws them.
+func (c *Client) OfferDevices(ctx context.Context, devices []Device) error {
+	if devices == nil {
+		devices = []Device{}
+	}
+	return c.do(ctx, map[string]any{"type": "devices", "devices": devices})
+}
+
+// Move is a source's `move` event: the user asked, in the source's window, for music to move between the source
+// and the consumer's device (To: MoveToDevice or MoveToSource).
+type Move struct {
+	Device string
+	To     string
+}
+
+// ParseMove reads a `move` event from Events; ok is false for any other message or a malformed one.
+func ParseMove(ev map[string]any) (Move, bool) {
+	if ev["type"] != "move" {
+		return Move{}, false
+	}
+	d, _ := ev["device"].(string)
+	to, _ := ev["to"].(string)
+	if d == "" || (to != MoveToDevice && to != MoveToSource) {
+		return Move{}, false
+	}
+	return Move{Device: d, To: to}, true
+}

@@ -32,6 +32,8 @@ type conn struct {
 	protocol int
 	topics   map[string]bool
 	consumer ConsumerInfo
+	devices  []Device // what this consumer offered (`devices`)
+	key      string   // names this connection in OfferedDevice.Via
 }
 
 func newConn(s *Source, nc *net.UnixConn, peer Peer) *conn {
@@ -281,6 +283,8 @@ func (c *conn) handle(typ string, m map[string]json.RawMessage) bool {
 		c.send(reply(id, q))
 	case "getArtwork":
 		c.getArtwork(id, m)
+	case "devices":
+		c.offerDevices(id, m)
 	default:
 		cmd, need, err := parseCommand(typ, m)
 		if err != nil {
@@ -739,4 +743,41 @@ func boolean(m map[string]json.RawMessage, k string) (bool, bool) {
 		return false, false
 	}
 	return b, true
+}
+
+// offerDevices takes a consumer's `devices` request: the devices it can move music to and from, replacing what it
+// offered before.
+func (c *conn) offerDevices(id json.RawMessage, m map[string]json.RawMessage) {
+	s := c.s
+	if !s.caps[CapDevices] {
+		c.send(errReply(id, CodeUnsupported, "This source doesn't show other devices"))
+		return
+	}
+	var raw []struct {
+		ID        *string `json:"id"`
+		Name      *string `json:"name"`
+		Kind      string  `json:"kind"`
+		Reachable *bool   `json:"reachable"`
+		Playing   bool    `json:"playing"`
+	}
+	v, ok := m["devices"]
+	if !ok || json.Unmarshal(v, &raw) != nil || len(raw) > MaxDevices {
+		c.send(errReply(id, CodeInvalid, "devices is a list of at most 8 devices"))
+		return
+	}
+	list := make([]Device, 0, len(raw))
+	seen := map[string]bool{}
+	for _, d := range raw {
+		if d.ID == nil || *d.ID == "" || len(*d.ID) > capID || seen[*d.ID] || d.Name == nil || d.Reachable == nil {
+			c.send(errReply(id, CodeInvalid, "each device needs a distinct id, a name and reachable"))
+			return
+		}
+		seen[*d.ID] = true
+		list = append(list, Device{ID: *d.ID, Name: Cut(*d.Name, capName), Kind: Cut(d.Kind, capName), Reachable: *d.Reachable, Playing: d.Playing})
+	}
+	s.mu.Lock()
+	c.devices = list
+	s.mu.Unlock()
+	c.send(reply(id, map[string]any{"type": "ok"}))
+	s.devicesChanged()
 }

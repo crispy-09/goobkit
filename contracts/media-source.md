@@ -282,6 +282,7 @@ A later `subscribe` **replaces** the set of topics; it doesn't add to it. Topics
 | `queueEdit` | The queue can be changed: `moveQueueItem`, `removeQueueItem`, `clearQueue`. Needs `queue`. |
 | `levels` | The `levels` topic: sound levels for visualisers, below. |
 | `show` | The source has a window of its own and brings it to the front when asked (`show`), or hides it when asked to toggle and it is already in front. |
+| `devices` | The source shows the other devices consumers offer (`devices`) and may ask a consumer to move music between itself and one of them (`move`), below. |
 
 Without any capability: the `state` topic, `subscribe`, `getState` and `ping`.
 
@@ -425,6 +426,7 @@ Every command gets `{"type": "ok", "re": …}` or an error reply. `ok` means the
 | `show` | `show` | `toggle` (bool, optional) | Brings the source's own window to the front: opened if it was closed or hidden, taken out of the Dock if it was minimised, and its app made the active one. With `toggle: true`, a window that is already in front (shown, not minimised, and its app the active one) is hidden instead, as its close button would (the app keeps running); a button that opens and closes the window sends that. A source from before `toggle` ignores it and shows the window, so a consumer can always send it. A consumer sends `show` only when the user asked for it there (a Library button), never by itself. Playback doesn't change. |
 | `playItems` | `playItems` | `items`, `start`, `position`, `paused`, `from` | Hand-over, below. |
 | `getArtwork` | `artwork` | `artworkId`, `maxSize` (px, optional) | Reply: `{"type": "artwork", "re": …, "mime": "image/jpeg", "width": 600, "height": 600, "data": "<base64>"}`. At most 512 KB of image data; the source scales it down to fit. |
+| `devices` | `devices` | `devices` | The other devices this consumer can move music to and from, replacing what it offered before; `[]` withdraws them. See "Other devices", below. |
 | `ping` | | | Reply `ok`. For checking a connection that has been quiet. |
 
 ### Hand-over
@@ -463,6 +465,33 @@ The source finds each item in its own catalogue: by `id` (when `from` allows), e
 
 After `ok` the consumer pauses the old player. The order matters: the music never stops on one side before it has started on the other.
 
+### Other devices
+
+A consumer may reach music players beyond this computer: GoobLink reaches the phone it is linked to. With `devices`, such a consumer offers those devices to a source, so the source can offer the hand-over in its own window ("Play on the phone", "Play here what the phone plays") and ask the consumer to carry it out.
+
+**Offering** (consumer → source, only when the welcome lists `devices`):
+
+```json
+{"type": "devices", "id": 12,
+ "devices": [{"id": "phone", "name": "Phone", "kind": "phone", "reachable": true, "playing": true}]}
+```
+
+- `devices`: at most 8. Each has an `id` (the consumer's own name for it, 1 to 128 bytes, distinct in the list), a `name` to show (at most 100 bytes), `reachable` (music can be moved to or from it now: linked, and moving music is switched on in the consumer) and `playing` (it plays something now). `kind` (optional: `phone`, `computer`, …) chooses an icon and grants nothing. A missing `id`, `name` or `reachable`, a repeated `id` or more than 8 devices is `invalid`.
+- The list replaces whatever this consumer offered before. A consumer sends it again whenever any of it changes, and `[]` when it has nothing to offer any more. Its devices go when its connection goes.
+- The source replies `ok`; a source without the `devices` capability, or one from before it, replies `unsupported` (a consumer only sends it when the welcome lists `devices`, so that doesn't happen).
+
+**Asking** (source → consumer, an event):
+
+```json
+{"type": "move", "device": "phone", "to": "device"}
+```
+
+- `to: "device"`: what this source plays goes to the device (the source keeps playing until the device plays it; the consumer then pauses the source, as in "Hand-over"). `to: "source"`: what the device plays comes to **this** source, with `playItems`, whichever source the consumer would choose by itself.
+- A source sends `move` only when the user asked for it in the source's own window or menu, never by itself, and only on the connection of a consumer that offered that device. The consumer carries it out as if its own user had asked: its own switches apply, and it tells the user in its own way if it can't. Nothing answers the event; the result shows in `state`, and in the next `devices` (`playing`).
+- A source shows a device's controls only while it is `reachable`, and each only when it makes sense: "to the device" while something plays here, "from the device" while the device is `playing`.
+
+**Compatibility.** Within protocol 1: an older source answers `devices` with `unsupported` (and lists no `devices` capability, so it is never sent); an older consumer never offers devices, so it never receives `move` (and would ignore the unknown event anyway).
+
 ## What each party must do
 
 **A source:**
@@ -477,7 +506,8 @@ After `ok` the consumer pauses the old player. The order matters: the music neve
 - answers every request it has a capability for, and `unsupported` to the rest;
 - closes a connection that hasn't sent `hello` within 5 seconds;
 - never blocks its player on a slow consumer: one that falls more than 64 messages behind is disconnected;
-- relaunches after updating itself in place.
+- relaunches after updating itself in place;
+- with `devices`, sends `move` only when its user asked, and only to the consumer that offered the device.
 
 **A consumer:**
 - never deletes files in the runtime folder;
@@ -487,7 +517,8 @@ After `ok` the consumer pauses the old player. The order matters: the music neve
 - computes the position itself, from the last `state`, with the clamping rules, and follows the sound with `outputLatency`;
 - treats every text field as plain text, and cuts lengths over the caps before showing them;
 - disables controls from `state.can` and the capabilities;
-- reconnects quietly; while a source is gone it shows nothing, not an error.
+- reconnects quietly; while a source is gone it shows nothing, not an error;
+- offers devices only to a source whose welcome lists `devices`, keeps that list current, and carries out a `move` as if its own user had asked.
 
 ## What has been tried
 
@@ -500,6 +531,8 @@ On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a p
 - `subscribe`, the `state` and `lyrics` events with word timings, `play`, `pause`, `seek`, `next`, `previous`, `getArtwork`, `getState` after a clock jump, and a silent source dropped after a failed `ping`;
 - on the source side only (asked by the probe, not used by a real consumer): the `queue` window, `getQueue` paging, `playQueueItem` with `stale`, and `playItems` with its reply.
 - `show`: GoobBar's Library button asked GoobMusic (Go, `go/mediasource`), whose window came to the front from behind other windows; with `toggle: true` (on the real Touch Bar, through GoobBar's hooks), the first press brought GoobMusic's window to the front and the second, with it in front, hid the app; the test source answered `ok` and kept its pretend window shown or hidden.
+
+- `devices` and `move`, in Go (`go/mediasource`): GoobLink (`dev.goob.link`) offering the linked phone to GoobMusic, and GoobMusic's buttons asking it to move music both ways, between the real phone and computer; GoobBar's host, which never offers devices, connected to the same GoobMusic.
 
 Not tried yet: anything in Go (including the cgo container call); a Developer ID build; anything on Windows, and on Linux anything beyond `go/mediasource` itself (no real Goob app has served or consumed there); the second half of check 3 (an id that doesn't fit the signing identifier: no allowed program serves another's id today); a key collision; a symbolic link in place of the folder; a consumer using the queue or hand-over for real; `shuffle`, `repeat`, `volume` and `rate`; two real consumers on one source at once.
 

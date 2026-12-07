@@ -78,6 +78,24 @@ func PlayItemsReply(r PlayItemsResult) map[string]any {
 	return map[string]any{"found": r.Found, "missing": r.Missing, "pending": r.Pending, "started": r.Started}
 }
 
+// Device is another device a consumer can move music to and from (the `devices` request): a phone GoobLink is
+// linked to, say. ID is the consumer's own name for it.
+type Device struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind,omitempty"` // "phone", "computer", …; for the icon, grants nothing
+	Reachable bool   `json:"reachable"`      // music can be moved to or from it now
+	Playing   bool   `json:"playing"`        // it plays something now
+}
+
+// OfferedDevice is a device as a source sees it: with the consumer that offered it, and Via, which names that
+// consumer's connection for Move.
+type OfferedDevice struct {
+	Device
+	Consumer ConsumerInfo
+	Via      string
+}
+
 // ConsumerInfo is a connected consumer, as it named itself in `hello` (on macOS its id is verified).
 type ConsumerInfo struct {
 	ID   string `json:"id"`
@@ -97,7 +115,11 @@ type Config struct {
 	Consumers map[string]string // allowlist, identifier → name; nil: KnownConsumers
 	// ConsumersChanged is called (on its own goroutine) when a consumer has said hello or gone.
 	ConsumersChanged func([]ConsumerInfo)
-	Logf             func(format string, args ...any)
+	// DevicesChanged is called (on its own goroutine, one call at a time, with the list as it is then) when a
+	// consumer offers other devices or changes them (`devices`, with the `devices` capability), and when a consumer
+	// that offered some goes. Source.Devices answers the same at any moment.
+	DevicesChanged func([]OfferedDevice)
+	Logf           func(format string, args ...any)
 	// LevelsListening is called (on its own goroutine, one call at a time, always with the latest value) when the
 	// first consumer subscribes to `levels` (true) and when the last one goes or unsubscribes (false). A source
 	// with the `levels` capability starts and stops computing sound levels from it. Optional;
@@ -129,6 +151,8 @@ type Source struct {
 	stateSent time.Time
 	stateWait *time.Timer
 	notifyMu  sync.Mutex
+	devMu     sync.Mutex
+	connSeq   int
 
 	// levels (all guarded by mu)
 	levelsBands     int         // the band count of this source, fixed by its first levels message
@@ -335,6 +359,8 @@ func (s *Source) accept() {
 			}
 			c := newConn(s, nc, peer)
 			s.mu.Lock()
+			s.connSeq++
+			c.key = fmt.Sprintf("c%d", s.connSeq)
 			if s.closed {
 				s.mu.Unlock()
 				nc.Close()
@@ -384,12 +410,73 @@ func (s *Source) consumersChanged() {
 func (s *Source) drop(c *conn) {
 	s.mu.Lock()
 	was := s.conns[c] && c.greeted
+	offered := s.conns[c] && len(c.devices) > 0
 	delete(s.conns, c)
 	s.levelsListenersLocked()
 	s.mu.Unlock()
 	if was {
 		s.consumersChanged()
 	}
+	if offered {
+		s.devicesChanged()
+	}
+}
+
+// Devices lists the devices the connected consumers offer, by consumer name and then in the order each gave.
+func (s *Source) Devices() []OfferedDevice {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []OfferedDevice
+	for c := range s.conns {
+		for _, d := range c.devices {
+			out = append(out, OfferedDevice{Device: d, Consumer: c.consumer, Via: c.key})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Consumer.Name != out[j].Consumer.Name {
+			return out[i].Consumer.Name < out[j].Consumer.Name
+		}
+		return out[i].Via < out[j].Via
+	})
+	return out
+}
+
+// Move asks the consumer behind via to move music between this source and one of its devices: to is MoveToDevice
+// (what this source plays goes there) or MoveToSource (what the device plays comes here). Send it only when the
+// user asked for it in the source's own window or menu. It fails if that consumer is gone or doesn't offer the
+// device; whether the music moved shows in the state that follows.
+func (s *Source) Move(via, device, to string) error {
+	if to != MoveToDevice && to != MoveToSource {
+		return fmt.Errorf("move: to is %q or %q", MoveToDevice, MoveToSource)
+	}
+	s.mu.Lock()
+	var target *conn
+	for c := range s.conns {
+		if c.key == via {
+			for _, d := range c.devices {
+				if d.ID == device {
+					target = c
+				}
+			}
+		}
+	}
+	s.mu.Unlock()
+	if target == nil {
+		return errors.New("move: no consumer offers that device now")
+	}
+	target.send(map[string]any{"type": "move", "device": device, "to": to})
+	return nil
+}
+
+func (s *Source) devicesChanged() {
+	if s.cfg.DevicesChanged == nil {
+		return
+	}
+	go func() {
+		s.devMu.Lock()
+		defer s.devMu.Unlock()
+		s.cfg.DevicesChanged(s.Devices())
+	}()
 }
 
 // PublishState sets the state. It reaches consumers at once, or, when one was sent less than 100 ms ago, as the

@@ -28,6 +28,13 @@ const (
 	CapQueueEdit = "queueEdit" // moveQueueItem, removeQueueItem, clearQueue (needs CapQueue too)
 	CapLevels    = "levels"    // the `levels` topic
 	CapShow      = "show"      // `show`: the source's own window comes to the front
+	CapDevices   = "devices"   // the source shows the devices consumers offer, and may send them `move`
+)
+
+// Where a `move` event sends the music.
+const (
+	MoveToDevice = "device" // what this source plays goes to the device
+	MoveToSource = "source" // what the device plays comes to this source
 )
 
 // Error codes.
@@ -64,6 +71,7 @@ const (
 	MaxLyricLines     = 1000
 	MaxArtworkBytes   = 512 << 10
 	MaxPlayItems      = 200
+	MaxDevices        = 8                      // devices in one consumer's `devices` request
 	StateInterval     = 100 * time.Millisecond // at most 10 states a second
 	LevelsMin         = 8                      // bands in a levels message: 8 to 64
 	LevelsMax         = 64
