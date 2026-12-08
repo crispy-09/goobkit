@@ -1,5 +1,37 @@
 # GoobKit
 
+## Install the apps
+
+One command sets up the Goob apps (GoobMusic, GoobLink, GoobMessages, and GoobBar on a Mac with a Touch Bar) on macOS or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/crispy-09/goobkit/master/scripts/setup.sh | sh
+```
+
+It asks which apps you want (a numbered list: type a number to switch one on or off, Enter to go on), and on a Mac how to sign them. The apps only talk to each other (music on the Touch Bar, GoobLink's Touch Bar plugin) when they are signed by the same Apple developer team, so it lists your code-signing identities; without one ("ad hoc") it says exactly what won't work before going on. It then works out what building them still needs and builds and installs each app with that app's own `scripts/install.sh` (`~/Applications` on a Mac, `~/.local` on Linux):
+
+- **Apple's command line tools** (Mac): needed for everything (git, the compilers, code signing). When they are missing the script says so first, before any question, and opens Apple's installer.
+- **Go and Node.js**: yours are used when they are new enough. Otherwise the script downloads the official builds (Go 1.26.11 from go.dev, Node.js 22.23.5 from nodejs.org, for your system and processor: Intel or Apple silicon, x86-64 or ARM on Linux), checks each against the SHA-256 the project publishes, and keeps them in the temporary folder, so nothing stays behind and Homebrew isn't needed. `--system-tools` (or answering 2 when asked) installs them with Homebrew or your package manager instead. A Go or Node.js that is there but too old is never upgraded; the download is used instead.
+- **The Wails command line**: built in the temporary folder.
+- **mpv's library**, for GoobMusic only: on a Mac it comes from Homebrew (the script offers Homebrew's own installer when Homebrew is missing). GoobMusic's build looks for it only in Homebrew's folders, so MacPorts' mpv can't be used. Without it GoobMusic is left out and the other apps are still installed.
+- **On Linux**, git, a C compiler, pkg-config and the GTK 3, WebKitGTK 4.1 (and for GoobMusic libmpv) development packages, through pacman, apt, dnf or zypper with `sudo`; the exact command is shown first and runs after one yes. It never upgrades or removes what you already have.
+- **macOS versions:** the apps need macOS 12 or newer (as does the Go they are built with), GoobBar macOS 14; on an older Mac the script says so and offers only what can work.
+
+Everything it makes along the way (the sources, the build output, and private Go, npm and compiler caches, so your own caches are not touched) is in one temporary folder that is deleted at the end, also after a failure or Ctrl-C; only the logs of a failed build are kept, and it says where. What it installed for the build is listed at the end with the command that removes it; it is not removed for you. It remembers what it installed in `~/.local/share/goob/setup-state` (no secrets), so running it again offers to update what changed; `--uninstall` removes apps (never their settings or data). It never replaces an app that is running: quit it and run the script again.
+
+Options go after `sh -s --`: `--apps music,link,messages,bar,plugin`, `--sign-id "<identity>"` or `--adhoc`, `--system` (`/Applications`), `--prefix <folder>`, `--system-tools`, `--yes` (no questions), `--rebuild`, `--uninstall`, and `--dry-run`, which goes through the questions and shows what would be installed, cloned, built, written and deleted without doing any of it. `--help` lists them.
+
+Limits:
+
+- **The builds aren't notarised.** They run on the Mac that built them; don't copy them to another Mac.
+- **Linux is untested**: the apps' Linux install paths haven't been run by their author yet, and neither has this script's Linux half. **Windows** has no script; each app's README ("Install") has the manual, untested steps.
+- **GoobLink's phone app isn't installed by this script**: see [GoobLink's README](https://github.com/crispy-09/gooblink#installing-the-phone-app).
+- **Nothing is opened for you.** The script says how to open each app; to start one with your computer, turn on *Open at login* in its settings (GoobLink: *Start at login*; GoobBar: menu bar "g" > Settings > General).
+- **The plugin goes into GoobBar's own folder** (`~/Library/Application Support/GoobBar/Plugins`), also with `--prefix`, as GoobLink's plugin script does.
+- **Go's own telemetry counters** (if you haven't turned Go's telemetry off) are still written to Go's settings folder; everything else the build writes stays in the temporary folder.
+
+For development: `GOOB_REPO_BASE=file:///path/to/bare-clones` makes the script clone from local bare repositories (named `goobkit.git`, `goobmusic.git`, ...) instead of GitHub, to try changes before they are pushed; `GOOB_BREW_PREFIXES` sets where Homebrew and libmpv are looked for (to fake a Mac without them), `XDG_DATA_HOME` moves the state file, and with `--dry-run`, `GOOB_TEST_PLATFORM=darwin-amd64` (or `darwin-arm64`, `linux-amd64`, `linux-arm64`) shows the Go and Node.js downloads and their published checksums for another system, and `GOOB_TEST_MACOS=11.7` pretends to be an older macOS.
+
 ## In short
 
 GoobKit is the shared design system of the Goob apps, one developer's small set of desktop apps (a Touch Bar host, a music player, a phone link, a messages client) that share one look on macOS, Windows and Linux. It holds CSS tokens and Svelte 5 components (`@goobkit/ui`, with a gallery page), a [Wails v3](https://v3.wails.io) app template (Go and Svelte, with a tray icon and a macOS menu bar panel), and the contracts the apps share (a media source protocol and a suite-wide theme file) with their Go helpers. It is a library and a starting point, not an app.

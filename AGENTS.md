@@ -23,6 +23,7 @@ GoobKit is the shared base of the Goob apps, a small set of desktop apps (a Touc
 | `android/` | Compose tokens (`GoobTokens.kt`); not compiled in this repository's checks. |
 | `tools/icons/make.py` | Draws the apps' icons and tray marks (needs `rsvg-convert`). |
 | `scripts/check.sh` | Every check in one command. |
+| `scripts/setup.sh` | The suite's installer (`curl … \| sh`): asks which apps, installs build tools, runs each app's own `scripts/install.sh` in a temporary folder, cleans up. README, "Install the apps". |
 
 ## Build and test
 
