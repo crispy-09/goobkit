@@ -7,10 +7,13 @@ import (
 	"testing"
 )
 
-// A test binary is signed ad hoc by the Go linker: it has no Team ID, so it trusts nobody and has no folder.
+// A test binary is signed ad hoc by the Go linker: it has no certificate, so it trusts nobody and has no folder.
 func TestAdHocTrustsNobody(t *testing.T) {
+	if s := OwnSigner(); s.Kind != Unsigned {
+		t.Skip("this test binary is signed with a certificate")
+	}
 	if _, team := OwnIdentity(); team != "" {
-		t.Skip("this test binary carries a Team ID")
+		t.Errorf("an ad hoc binary reports team %q", team)
 	}
 	if err := SystemChecker().Ready(); !errors.Is(err, ErrNotSigned) {
 		t.Errorf("Ready: %v", err)

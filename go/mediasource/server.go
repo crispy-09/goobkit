@@ -196,9 +196,9 @@ func Serve(cfg Config) (*Source, error) {
 	}
 	// A source serves only ids that fit its signing identifier (check 3 as the source sees it), whatever checker
 	// it was given. On macOS a program without a signing identity doesn't serve at all (goobdev builds aside).
-	if ident, team := OwnIdentity(); team != "" {
-		if !Fits(cfg.ID, ident) {
-			return nil, fmt.Errorf("this program is signed as %s and can't serve %s", ident, cfg.ID)
+	if me := OwnSigner(); me.Kind != Unsigned {
+		if !Fits(cfg.ID, me.Identifier) {
+			return nil, fmt.Errorf("this program is signed as %s and can't serve %s", me.Identifier, cfg.ID)
 		}
 	} else if runtime.GOOS == "darwin" && !devTrust {
 		return nil, ErrNotSigned

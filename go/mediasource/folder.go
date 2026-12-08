@@ -23,12 +23,17 @@ func (e ErrIDClash) Error() string { return "This source's id clashes with " + e
 
 // RuntimeFolder finds or creates the Goob runtime folder for this user and checks it:
 //
-//	macOS:   run/ in the App Group container <TeamID>.dev.goob (the Team ID read from this program's signature)
+//	macOS:   run/ in the App Group container <TeamID>.dev.goob (the Team ID read from this program's signature);
+//	         ~/Library/Application Support/Goob/run/ for a program signed with a certificate without a Team ID
 //	Linux:   $XDG_RUNTIME_DIR/goob/, or /tmp/goob-<uid>/ without XDG_RUNTIME_DIR
 //	Windows: %LOCALAPPDATA%\Goob\run\ (the known folder), with a DACL for the user alone
 //
 // A folder found as a symbolic link, with another owner or open to others is not used (ErrFolderUnusable).
 func RuntimeFolder() (string, error) { return runtimeFolder() }
+
+// certFolder is the runtime folder of programs signed with a certificate without a Team ID, below
+// ~/Library/Application Support (macOS): Goob/run, beside the suite theme's Goob/config.
+var certFolder = []string{"Goob", "run"}
 
 // socketPathLimit is sun_path's size including the terminating zero.
 func socketPathOK(path string) bool { return len(path) < sunPathSize }

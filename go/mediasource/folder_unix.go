@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
@@ -20,6 +21,27 @@ func ensureFolder(dir string) (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// ensureFolderIn makes base/parts[0]/parts[1]/... one level at a time (each mode 0700 when made) and checks every
+// level it walks through: a directory, not a symbolic link, owned by this user; the last one also with no
+// permissions for group or others (checkFolder). base itself must already exist.
+func ensureFolderIn(base string, parts ...string) (string, error) {
+	dir := base
+	for i, p := range parts {
+		dir = filepath.Join(dir, p)
+		if i == len(parts)-1 {
+			return ensureFolder(dir)
+		}
+		if err := unix.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+			return "", ErrFolderUnusable
+		}
+		var st unix.Stat_t
+		if err := unix.Lstat(dir, &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || int(st.Uid) != os.Getuid() {
+			return "", ErrFolderUnusable
+		}
+	}
+	return ensureFolder(dir)
 }
 
 func checkFolder(dir string) error {

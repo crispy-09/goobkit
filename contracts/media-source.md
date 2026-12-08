@@ -6,7 +6,7 @@ A **media source** is anything that plays music and can say what is playing: Goo
 
 ## In one paragraph
 
-A source listens on a local socket in the user's Goob runtime folder and puts a small descriptor file next to it. A consumer finds sources by reading that folder, connects, checks that the other end belongs to the same user (and, on macOS, is one of the Goob apps it knows, signed by the same developer team as itself), says hello with the protocol versions it speaks, and subscribes. From then on the source pushes the state whenever it changes and answers commands. Messages are JSON, one per line.
+A source listens on a local socket in the user's Goob runtime folder and puts a small descriptor file next to it. A consumer finds sources by reading that folder, connects, checks that the other end belongs to the same user (and, on macOS, is one of the Goob apps it knows, signed by the same developer team as itself, or with the same certificate when the apps are signed with one of the user's own), says hello with the protocol versions it speaks, and subscribes. From then on the source pushes the state whenever it changes and answers commands. Messages are JSON, one per line.
 
 ## Finding a source
 
@@ -16,7 +16,7 @@ All sources put their socket, descriptor and lock file in one folder, owned by t
 
 | System | Folder |
 | --- | --- |
-| macOS | `run/` inside the App Group container `<TeamID>.dev.goob`: `/Users/<user>/Library/Group Containers/<TeamID>.dev.goob/run/` |
+| macOS | `run/` inside the App Group container `<TeamID>.dev.goob`: `/Users/<user>/Library/Group Containers/<TeamID>.dev.goob/run/`. Apps signed with a certificate that has no Team ID: `/Users/<user>/Library/Application Support/Goob/run/` |
 | Linux | `$XDG_RUNTIME_DIR/goob/` (usually `/run/user/<uid>/goob/`); if `XDG_RUNTIME_DIR` is unset, `/tmp/goob-<uid>/` |
 | Windows | `%LOCALAPPDATA%\Goob\run\` (usually `C:\Users\<user>\AppData\Local\Goob\run\`) |
 
@@ -49,7 +49,8 @@ The folder sits in the App Group container of the Goob apps' developer team, bec
 
   The Team ID that goes into the group name is read from the app's own signature (check 2, below), also through cgo (`SecCodeCopySelf`, `SecCodeCopySigningInformation`).
 - **Signing and entitlement.** Every Goob program that uses the folder (app, helper or command-line tool) is signed with a certificate of the Goob team and carries the entitlement `com.apple.security.application-groups = [<TeamID>.dev.goob]`. A group prefixed with the program's own Team ID needs no provisioning profile. Tried: programs signed with an **Apple Development** certificate, hardened runtime, not sandboxed, no profile, run normally and use the folder (macOS 27.2.1; command-line tools too). Not tried: a **Developer ID** build (release packaging, below). The Wails template signs ad hoc by default, which isn't enough: a Wails app's macOS build has to sign with the team's identity and an entitlements file holding the group, the way GoobBar's `build.sh` does with `codesign --entitlements`. Whether `wails3 tool sign` passes an entitlements file hasn't been checked.
-- **Without a Team ID or without the entitlement** an app doesn't take part. An ad hoc build has no Team ID, so it can't name the group, has no folder, and connects to nothing (this matches check 2, which refuses it anyway). A team-signed app that lacks the entitlement is a build mistake; what macOS does then isn't relied on (recent versions ask the user before an app opens another app's group container).
+- **Signed with a certificate without a Team ID** (one the user made in Keychain Access, see check 2): there is no team to name a group with, and an App Group entitlement isn't given to such a build, so it doesn't use a container. All such apps use `~/Library/Application Support/Goob/run/` instead (the home folder from the user database, as `NSHomeDirectory()` gives it and Go's `os/user` reads it, not `$HOME`; beside the suite theme's `Goob/config/`). The app makes `Goob/` and then `run/` with `mkdir` mode `0700`, one level at a time, and checks every level with `lstat`: a folder, not a symbolic link, owned by the user; `run/` also with `mode & 0o077 == 0`. Anything else and the folder isn't used, as above. Tried with GoobBar's host, test source and probes, and GoobKit's helper. The path is 12 bytes shorter than the container's, so the length limit below still holds.
+- **Without a certificate or (team-signed) without the entitlement** an app doesn't take part. An ad hoc build has no Team ID, so it can't name the group, has no folder, and connects to nothing (this matches check 2, which refuses it anyway). A team-signed app that lacks the entitlement is a build mistake; what macOS does then isn't relied on (recent versions ask the user before an app opens another app's group container).
 - **Sandboxed apps.** No Goob app is sandboxed, and none is planned. A sandboxed app could still reach the folder through the same entitlement, and would also need `com.apple.security.network.client` and `network.server` for Unix sockets. Not tried.
 
 #### Linux
@@ -143,13 +144,25 @@ The folder is reachable only by the user and the socket is `0600`, so other user
 
 The same model as GoobLink's private channel today (`PrivateChannel.swift` in GoobLink, LyricsBar and Goob Message):
 
-- **Each app reads its own Team ID from its own signature** (`SecCodeCopySelf`, then the signing information). Nothing is configured: the Team ID the apps are signed with *is* the ecosystem's identity.
-- **An app without a Team ID of its own trusts nobody.** An ad hoc build (unsigned, or signed with `-`) has nothing to hold others to, so it connects to no source and accepts no consumer. Its settings say so in one line ("This copy isn't signed by a developer, so it can't check other Goob apps and won't connect to them"). There is no switch to relax this. A development build signed with an Apple Development certificate of the team does have the Team ID and passes this check on the developer's own Mac (tried).
-- **The other end must be one of the identifiers on an allowlist**, signed by the same team. Each side gets the peer's audit token (`getsockopt(SOL_LOCAL, LOCAL_PEERTOKEN)`, which names that exact process, unlike a process id), builds a `SecCode` from it, and checks it against, for each allowed identifier:
+- **Each app reads how it is signed from its own signature** (`SecCodeCopySelf`, then the signing information with `kSecCSSigningInformation`). Nothing is configured: the signature the apps carry *is* the ecosystem's identity. There are three cases, and the first that applies decides:
+  1. **A Team ID** (`kSecCodeInfoTeamIdentifier`, ten capitals and digits: Apple Development, Developer ID): **team mode**. Peers must be signed by the same team, through Apple's chain.
+  2. **No Team ID, but a certificate** (`kSecCodeInfoCertificates` is not empty): **own-certificate mode**, for people who build the apps themselves without an Apple developer account and sign them with a code-signing certificate they made (Keychain Access › Certificate Assistant › Create a Certificate…, Self-Signed Root, Code Signing). Peers must be signed with exactly the same leaf certificate, so only programs signed with that certificate's private key are admitted: the same property a team gives, without an Apple-issued identity behind it.
+  3. **Neither** (ad hoc: unsigned, or signed with `-`): **trusts nobody**. It has nothing to hold others to, so it connects to no source and accepts no consumer. Its settings say so in one line ("This copy isn't signed by a developer, so it can't check other Goob apps and won't connect to them"). There is no switch to relax this.
+
+  A program in team mode never accepts a peer in own-certificate mode or the other way round: the two requirements below can't both be met. A development build signed with an Apple Development certificate of the team passes this check on the developer's own Mac (tried); so do builds signed with one self-signed certificate (tried, below).
+- **The other end must be one of the identifiers on an allowlist**, signed the same way. Each side gets the peer's audit token (`getsockopt(SOL_LOCAL, LOCAL_PEERTOKEN)`, which names that exact process, unlike a process id), builds a `SecCode` from it, and checks it (`SecCodeCheckValidity`, default flags: the running process against its file on disk) against, for each allowed identifier, in team mode:
 
   ```
   anchor apple generic and identifier "<identifier>" and certificate leaf[subject.OU] = "<own Team ID>"
   ```
+
+  and in own-certificate mode:
+
+  ```
+  identifier "<identifier>" and certificate leaf = H"<SHA-1 of the own leaf certificate>"
+  ```
+
+  The hash is the SHA-1 of the DER bytes of the program's own leaf certificate (`kSecCodeInfoCertificates[0]`, `SecCertificateCopyData`), in lowercase hexadecimal; it is the form codesign itself writes into such a program's designated requirement. It names no anchor and needs none: the certificate is pinned itself, and a signature only verifies with its private key. A certificate made by someone else, even under the same name, has another hash.
 
   The identifier is the program's signing identifier (for an app bundle, its `CFBundleIdentifier`). The lists are compiled into the apps and kept in the helper libraries:
 
@@ -164,7 +177,7 @@ The same model as GoobLink's private channel today (`PrivateChannel.swift` in Go
 **After an update, restart.** macOS checks a running process against its program's file on disk. When the **code** in that file changes while the program runs (an update installed in place, or a development rebuild), the running process no longer matches it and every peer refuses it (seen with the test source after a rebuild). What counts is the code's hash: a file replaced by an identical build, or signed again the same way, still matches and is accepted; changed code, signing options or entitlements don't. So:
 
 - A Goob app that installs an update of itself relaunches straight away; a developer restarts what they rebuilt.
-- A side whose check 2 fails, but whose peer's file on disk is signed with an identifier on its allowlist and its own Team ID (read with `SecCodeCopyStaticCode` and `SecCodeCopySigningInformation`), still refuses the connection, and reports it as "<Name> was updated while it was running; quit and reopen it" rather than as an unknown program. A consumer has the source's name from its descriptor; a source refuses before `hello`, so it has no name for the consumer and uses the name it keeps beside each identifier on its allowlist.
+- A side whose check 2 fails, but whose peer's file on disk is signed with an identifier on its allowlist and its own Team ID (or, in own-certificate mode, its own leaf certificate) (read with `SecCodeCopyStaticCode` and `SecCodeCopySigningInformation`), still refuses the connection, and reports it as "<Name> was updated while it was running; quit and reopen it" rather than as an unknown program. A consumer has the source's name from its descriptor; a source refuses before `hello`, so it has no name for the consumer and uses the name it keeps beside each identifier on its allowlist.
 
 On Linux and Windows there is no equivalent of check 2 that works for unsigned personal builds, so check 1 is the defence there, unsigned builds connect normally, and a source id is taken at its word (see "What this does not protect against").
 
@@ -191,6 +204,7 @@ A switch per source in each consumer's settings ("Sources: GoobMusic, Spotify, O
 
 - A program running as the same user on **Windows or Linux** can pretend to be any source, including one the user has switched on (it only has to write a descriptor first). That is the same boundary every desktop app on those systems lives with. The worst it can do is show wrong song details or ignore commands: consumers never run anything a source sends, and never treat its text as markup.
 - On **macOS**, any of the Goob team's apps on the allowlist can serve the ids check 3 gives it; it can't take over another app's ids.
+- **Own-certificate mode** rests on the certificate's private key, which lives in the user's login keychain. Any program the user runs that can use that key without being asked (codesign, once the user chose "Always Allow" for it, can be run by any of the user's programs) can sign itself as a Goob app and be admitted. The same is true of an Apple Development key kept in the same keychain; what own-certificate mode lacks is only an Apple-issued identity behind the certificate, so nobody but the user vouches for it. Keeping the key behind a prompt ("Allow" rather than "Always Allow", or a separate keychain that is locked when not building) narrows this. Library validation (hardened runtime) compares Team IDs, so a program in this mode that loads its own libraries (GoobMusic's libmpv) has to turn it off with `com.apple.security.cs.disable-library-validation`; such a program then loads any library put into its bundle, which is tampering with its files (next point).
 - Something already able to tamper with the Goob apps themselves (their files or running processes) is past any check they make.
 
 ## Messages
@@ -522,7 +536,7 @@ A consumer may reach music players beyond this computer: GoobLink reaches the ph
 
 ## What has been tried
 
-On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a probe consumer, all Swift, signed with an Apple Development certificate, hardened runtime, not sandboxed:
+On macOS 27.2.1, by GoobBar's host (consumer), `GoobTestSource` (source) and a probe consumer, all Swift, signed with an Apple Development certificate, hardened runtime, not sandboxed (and, for own-certificate mode: the same host, test source and probe consumer signed with a throwaway self-signed code-signing certificate, hardened runtime, `--timestamp=none`, no entitlements, meeting in `Application Support/Goob/run/`; the test source and a Go stand-in source (`go/mediasource`) signed with a second self-signed certificate under the same identifier were refused both ways, and an ad hoc Go stand-in was refused by the host; a team-signed host never looks in that folder, and refused a first-party plugin signed with the self-signed certificate):
 
 - the App Group container through `containerURL` (and `mkdir` of the container being refused), the folder checks, the lock, and the socket and descriptor under hashed names with `protocols` lists;
 - a descriptor under another name, and one with no shared version, being left alone (the second listed as needing an update);
@@ -553,7 +567,7 @@ These are settled as far as stated and deliberately left for the phase named.
 
 Version 1 is first-party only: on every system a consumer ignores descriptors whose id isn't known to it (equal to, or below, an identifier on its compiled list; see "Descriptor"). When the ecosystem opens up, approval works like this, in each consumer:
 
-1. On macOS, the consumer lists a refused source under "Other sources", with what its signature says: its identifier, the developer's name and Team ID from the certificate, or "not signed by a developer".
+1. On macOS, the consumer lists a refused source under "Other sources", with what its signature says: its identifier, the developer's name and Team ID from the certificate (only for a certificate issued through Apple; a self-signed certificate's name is the signer's own choice and is shown as such), or "not signed by a developer".
 2. The user approves it with a switch, off at first. The consumer records the source's **designated requirement** (`SecCodeCopyDesignatedRequirement`): for a developer-signed app that is "this identifier, this team", so updates keep working; for an ad hoc build it is the code's hash, so every rebuild has to be approved again.
 3. From then on check 2 accepts the recorded requirement as well as the allowlist, and check 3 holds the source to ids below its own signing identifier. Turning the switch off removes it.
 

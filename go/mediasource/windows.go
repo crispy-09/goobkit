@@ -20,6 +20,9 @@ const sunPathSize = 108
 // OwnIdentity has no meaning on Windows here: signatures aren't checked (contract, check 2 is macOS only).
 func OwnIdentity() (identifier, team string) { return "", "" }
 
+// OwnSigner has no meaning on Windows either: the zero Signer.
+func OwnSigner() Signer { return Signer{} }
+
 func ownSID() (*windows.SID, error) {
 	u, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {

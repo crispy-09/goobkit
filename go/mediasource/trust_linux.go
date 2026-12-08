@@ -12,6 +12,9 @@ import (
 // OwnIdentity has no meaning on Linux: there is no signature to read.
 func OwnIdentity() (identifier, team string) { return "", "" }
 
+// OwnSigner has no meaning on Linux either: the zero Signer.
+func OwnSigner() Signer { return Signer{} }
+
 // sameUserFD: SO_PEERCRED. Not tried.
 func sameUserFD(fd uintptr) bool {
 	cred, err := unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
