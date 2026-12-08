@@ -51,7 +51,9 @@ and installs them, then deletes everything it made along the way. Run it again t
 Options (after "sh -s --" when piped):
   --apps LIST      which apps, without asking: music, link, messages, bar, plugin (comma-separated)
   --sign-id ID     macOS: the code-signing identity to sign with (its name or SHA-1, as
-                   "security find-identity -v -p codesigning" shows them)
+                   "security find-identity -p codesigning" shows them; a certificate you
+                   made in Keychain Access works too: GoobBar's README, "No Apple developer
+                   account?")
   --adhoc          macOS: sign without an identity (the apps then can't talk to each other)
   --system         macOS: install into /Applications instead of ~/Applications
   --prefix DIR     install somewhere else (passed on to each app's scripts/install.sh)
@@ -363,26 +365,47 @@ work_out_offered() {
 }
 
 # ---- signing (macOS) ----------------------------------------------------------------------------------------------
-# "SHA-1 name" lines, as `security` prints them.
+# "SHA-1 kind name" lines, kind being "team" (a certificate issued through Apple, with a developer Team ID) or
+# "own" (a certificate without one, such as one made in Keychain Access: the apps then trust each other through
+# that same certificate). `security find-identity -v` lists only certificates trusted through a chain, which a
+# self-signed one isn't, so the full list is read and the ones not trusted only for that reason are kept; expired
+# or revoked ones are left out.
 identities() {
-	security find-identity -v -p codesigning 2>/dev/null |
-		sed -n 's/^ *[0-9][0-9]*) \([0-9A-Fa-f]\{40\}\) "\(.*\)"$/\1 \2/p'
+	security find-identity -p codesigning 2>/dev/null | awk '
+		/Valid identities only/ { exit }
+		match($0, /^ *[0-9]+\) [0-9A-Fa-f]{40} "/) {
+			sha = substr($0, RSTART, RLENGTH); sub(/^ *[0-9]+\) /, "", sha); sha = substr(sha, 1, 40)
+			rest = substr($0, RSTART + RLENGTH)
+			status = ""
+			if (match(rest, /" \([A-Z_]+\)$/)) { status = substr(rest, RSTART + 3, RLENGTH - 4); rest = substr(rest, 1, RSTART - 1) }
+			else if (substr(rest, length(rest), 1) == "\"") { rest = substr(rest, 1, length(rest) - 1) }
+			else next
+			if (status != "" && status != "CSSMERR_TP_NOT_TRUSTED") next
+			kind = (status == "" && rest ~ /^(Apple Development|Apple Distribution|Developer ID Application|Mac Developer|3rd Party Mac Developer Application): /) ? "team" : "own"
+			if (!(sha in seen)) { seen[sha] = 1; print sha " " kind " " rest }
+		}'
 }
 # The SHA-1 of the identity named or hashed $1, or nothing.
 resolve_identity() {
 	ri_want=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
 	identities | while IFS= read -r ri_line; do
 		ri_sha=$(printf '%s' "${ri_line%% *}" | tr '[:lower:]' '[:upper:]')
-		if [ "$ri_sha" = "$ri_want" ] || [ "${ri_line#* }" = "$1" ]; then
+		ri_name=${ri_line#* }; ri_name=${ri_name#* }
+		if [ "$ri_sha" = "$ri_want" ] || [ "$ri_name" = "$1" ]; then
 			printf '%s\n' "$ri_sha"
 			break
 		fi
 	done
 }
+# "name", or "name (your own certificate, no Apple team)", for the identity hashed $1.
+identity_label() {
+	il_name=${1#* }; il_kind=${il_name%% *}; il_name=${il_name#* }
+	if [ "$il_kind" = own ]; then printf '%s (your own certificate, no Apple team)\n' "$il_name"; else printf '%s\n' "$il_name"; fi
+}
 identity_name() {
 	identities | while IFS= read -r in_line; do
 		if [ "$(printf '%s' "${in_line%% *}" | tr '[:lower:]' '[:upper:]')" = "$1" ]; then
-			printf '%s\n' "${in_line#* }"
+			identity_label "$in_line"
 			break
 		fi
 	done
@@ -417,7 +440,7 @@ choose_signing() {
 	fi
 	if [ -n "$OPT_SIGN" ]; then
 		SIGN=$(resolve_identity "$OPT_SIGN")
-		[ -n "$SIGN" ] || die "No code-signing identity called \"$OPT_SIGN\" was found. Yours are listed by: security find-identity -v -p codesigning"
+		[ -n "$SIGN" ] || die "No code-signing identity called \"$OPT_SIGN\" was found. Yours are listed by: security find-identity -p codesigning (no Apple developer account? Make your own certificate: GoobBar's README, \"No Apple developer account?\")"
 		return
 	fi
 	cs_prev=""
@@ -433,12 +456,15 @@ choose_signing() {
 		return
 	fi
 	if [ "$OPT_YES" = 1 ] || ! can_ask; then
-		die "Choose how to sign the apps: --sign-id \"<identity>\" (see: security find-identity -v -p codesigning) or --adhoc."
+		die "Choose how to sign the apps: --sign-id \"<identity>\" (see: security find-identity -p codesigning; no Apple developer account? GoobBar's README, \"No Apple developer account?\") or --adhoc."
 	fi
 	heading "Signing"
 	say "The Goob apps only talk to each other (music on the Touch Bar, GoobLink's plugin, and so on) when they"
-	say "are signed by the same Apple developer team. For that you need a code-signing identity in your keychain,"
-	say "such as the free \"Apple Development\" one that Xcode makes (Xcode > Settings > Accounts)."
+	say "are signed the same way: by the same Apple developer team, or with the same certificate of your own."
+	say "For that you need a code-signing identity in your keychain, such as the free \"Apple Development\" one"
+	say "that Xcode makes (Xcode > Settings > Accounts). No Apple developer account? Make your own in Keychain"
+	say "Access (Certificate Assistant > Create a Certificate..., Self-Signed Root, Code Signing), as GoobBar's"
+	say "README explains (\"No Apple developer account? Make your own signing certificate\"), and pick it here."
 	while :; do
 		cs_list=$(identities)
 		cs_n=0
@@ -447,7 +473,7 @@ choose_signing() {
 		if [ -n "$cs_list" ]; then
 			while IFS= read -r cs_line; do
 				cs_n=$((cs_n + 1))
-				say "  $cs_n) ${cs_line#* }"
+				say "  $cs_n) $(identity_label "$cs_line")"
 				cs_sha=$(printf '%s' "${cs_line%% *}" | tr '[:lower:]' '[:upper:]')
 				[ "$cs_sha" = "$cs_prev" ] && cs_default=$cs_n
 			done <<EOF

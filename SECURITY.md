@@ -17,4 +17,4 @@ In scope, because the apps built on GoobKit rely on them:
 
 Out of scope: problems that need an attacker already running code as the same user with the same signature (the trust model draws its line there), problems in Wails, Svelte or other dependencies themselves (report those upstream), and apps built from the template by others.
 
-The trust model is described in `contracts/media-source.md` ("Trust") and `go/mediasource/README.md`. Note that on macOS the signature checks only mean something for builds signed by a developer team; ad hoc builds trust nobody by design.
+The trust model is described in `contracts/media-source.md` ("Trust") and `go/mediasource/README.md`. Note that on macOS the signature checks only mean something for builds signed with a certificate: a developer team's, or one certificate of the user's own for every Goob app (then only code signed with that certificate's private key is admitted, and that key is only as safe as the keychain it is in); ad hoc builds trust nobody by design.
